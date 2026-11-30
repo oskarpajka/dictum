@@ -1,0 +1,192 @@
+import { clipboard as electronClipboard, app } from 'electron';
+import { cpus, tmpdir, totalmem } from 'node:os';
+import { join } from 'node:path';
+import type { Language, Platform } from '../contracts/common.js';
+import type { ConfigStore } from '../contracts/config-store.js';
+import type { AppController, ControllerDeps } from '../contracts/app-controller.js';
+import type { Recorder } from '../contracts/audio-capture.js';
+import type { HotkeyListener } from '../contracts/hotkey.js';
+import type { ModelPicker } from '../contracts/model-picker.js';
+import type { TrayController } from '../contracts/tray-settings.js';
+import type { WhisperSidecar } from '../contracts/whisper-sidecar.js';
+import { createConfigStore } from '../modules/config-store/index.js';
+import { createHotkeyListener } from '../modules/hotkey/index.js';
+import { createRecorder, encodeWav } from '../modules/audio-capture/index.js';
+import { createModelPicker } from '../modules/model-picker/index.js';
+import { createWhisperSidecar } from '../modules/whisper-sidecar/index.js';
+import { postprocess } from '../modules/postprocess/index.js';
+import { createNativeKeyboardDriver, createTextInjector } from '../modules/text-injection/index.js';
+import { createTrayController } from '../modules/tray-settings/index.js';
+import { needsFirstRun, runFirstRun } from '../modules/first-run/index.js';
+import { createAppController } from '../modules/app-controller/index.js';
+import { createFetchDownloader, createNodeFs, createNodeProcessRunner } from '../modules/node-adapters/index.js';
+import { createUiohookKeySource } from '../modules/uiohook-keys/index.js';
+import { isSilent, trimSilence } from '../modules/vad/index.js';
+import { createElectronAdapter } from './electron-adapter.js';
+import { createFirstRunUi } from './first-run-ui.js';
+import { createIpcRegistry } from './ipc-registry.js';
+import { errorText, warn } from './log.js';
+import { createMicSource } from './mic-source.js';
+import { iconPaths, preloadPath, rendererPage, resolveWhisperBin } from './paths.js';
+
+export interface AppContext {
+  registry: ReturnType<typeof createIpcRegistry>;
+  config: ConfigStore;
+  tray: TrayController;
+  controller: AppController;
+  recorder: Recorder;
+  firstRunWindowOpened: boolean;
+  settingsWindowCreated(): boolean;
+}
+
+function noopHotkey(): ControllerDeps['hotkey'] {
+  return {
+    onPress: (): (() => void) => () => {},
+    onRelease: (): (() => void) => () => {},
+    start: (): void => {},
+    stop: (): void => {},
+  };
+}
+
+/** Loads uiohook-napi; on failure returns null and the app continues without a global hotkey. */
+async function loadHotkey(accelerator: string): Promise<HotkeyListener | null> {
+  try {
+    const { uIOhook } = await import('uiohook-napi');
+    return createHotkeyListener({ source: createUiohookKeySource(uIOhook), accelerator });
+  } catch (error) {
+    warn(`global hotkey unavailable (${errorText(error)}); continuing without it`);
+    return null;
+  }
+}
+
+async function transcribeWith(
+  sidecar: WhisperSidecar,
+  picker: ModelPicker,
+  config: ConfigStore,
+  wav: Uint8Array,
+  language: Language,
+): Promise<string> {
+  const model = picker.get(config.get().modelId);
+  const modelPath = await sidecar.ensureModel(model);
+  return sidecar.transcribe(wav, { modelPath, language });
+}
+
+export async function bootApp(): Promise<AppContext> {
+  const userData = app.getPath('userData');
+  const nodeFs = createNodeFs();
+
+  const config = createConfigStore({ filePath: join(userData, 'config.json'), fs: nodeFs });
+  await config.load();
+  await config.update({}); // persist (and normalize) the config file on first boot
+
+  const registry = createIpcRegistry();
+  const adapter = createElectronAdapter({
+    registry,
+    preloadPath: preloadPath(),
+    settingsPage: rendererPage('settings.html'),
+  });
+
+  const mic = createMicSource({ registry, preloadPath: preloadPath(), pagePath: rendererPage('mic.html') });
+  const recorder = createRecorder({ mic: mic.mic });
+
+  const picker = createModelPicker();
+  const runner = createNodeProcessRunner();
+  const sidecar = createWhisperSidecar({
+    binaryPath: resolveWhisperBin(),
+    modelsDir: join(userData, 'models'),
+    tempDir: tmpdir(),
+    runner,
+    fs: nodeFs,
+    downloader: createFetchDownloader(),
+  });
+
+  const platform = process.platform as Platform;
+  const injector = createTextInjector({
+    platform,
+    keyboard: createNativeKeyboardDriver(platform, runner),
+    clipboard: {
+      read: async (): Promise<string> => electronClipboard.readText(),
+      write: async (text: string): Promise<void> => {
+        electronClipboard.writeText(text);
+      },
+    },
+  });
+
+  const hotkeyListener = await loadHotkey(config.get().hotkey);
+  const hotkey = hotkeyListener ?? noopHotkey();
+
+  let tray: TrayController | null = null;
+  const controller = createAppController({
+    hotkey,
+    recorder,
+    trimSilence,
+    isSilent,
+    encodeWav,
+    transcribe: (wav, language) => transcribeWith(sidecar, picker, config, wav, language),
+    postprocess: (text, language) => postprocess(text, { language }),
+    inject: (text, method) => injector.inject(text, method),
+    getConfig: () => config.get(),
+    setTrayState: (state) => {
+      tray?.setState(state);
+    },
+  });
+
+  tray = createTrayController({
+    electron: adapter.electron,
+    icons: iconPaths(),
+    config,
+    listModels: () => picker.list(),
+    onTogglePause: () => controller.setPaused(controller.getState() !== 'paused'),
+  });
+
+  config.onChange((next) => {
+    if (hotkeyListener === null) return;
+    try {
+      hotkeyListener.setHotkey(next.hotkey);
+    } catch (error) {
+      warn(`could not apply hotkey "${next.hotkey}" (${errorText(error)})`);
+    }
+  });
+
+  let firstRunWindowOpened = false;
+  if (needsFirstRun(config.get())) {
+    firstRunWindowOpened = true;
+    const ui = createFirstRunUi({
+      registry,
+      preloadPath: preloadPath(),
+      pagePath: rendererPage('first-run.html'),
+    });
+    void runFirstRun({
+      ui,
+      config,
+      checkMic: () => mic.probe(),
+      requestMic: () => mic.probe(),
+      models: picker.list(),
+      recommendedId: picker.recommend(
+        { totalMemBytes: totalmem(), cpuCores: cpus().length },
+        config.get().language,
+      ).id,
+      downloadModel: async (model, onProgress) => {
+        await sidecar.ensureModel(model, onProgress);
+      },
+    }).catch((error) => {
+      warn(`first-run setup failed (${errorText(error)})`);
+    });
+  }
+
+  try {
+    controller.start();
+  } catch (error) {
+    warn(`could not start the hotkey listener (${errorText(error)})`);
+  }
+
+  return {
+    registry,
+    config,
+    tray,
+    controller,
+    recorder,
+    firstRunWindowOpened,
+    settingsWindowCreated: adapter.settingsWindowCreated,
+  };
+}
