@@ -29,7 +29,7 @@ public static class ElevationCheck {
     int returned;
     bool ok = GetTokenInformation(token, 20, out elevated, 4, out returned);
     CloseHandle(token);
-    return ok ? (elevated != 0) : null;
+    return ok ? (bool?)(elevated != 0) : null; // explicit cast: Windows PowerShell 5.1 compiles with C# 5
   }
 
   public static string Check() {
