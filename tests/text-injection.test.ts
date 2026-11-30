@@ -38,6 +38,16 @@ describe('text injector', () => {
     expect(f.clip()).toBe('original');
   });
 
+  it('paste uses snapshot/restore when the clipboard offers them', async () => {
+    const f = fakes();
+    const restored: unknown[] = [];
+    const clipboard = { ...f.clipboard, snapshot: async () => ({ image: 'png-bytes', text: 'original' }), restore: async (s: unknown) => { restored.push(s); } };
+    const inj = createTextInjector({ platform: 'win32', keyboard: f.keyboard, clipboard, sleep: f.sleep });
+    await inj.inject('hello', 'paste');
+    expect(f.log).toContain('combo:Ctrl+V:hello');
+    expect(restored).toEqual([{ image: 'png-bytes', text: 'original' }]);
+  });
+
   it('type: types lines and presses Enter between them', async () => {
     const f = fakes();
     const inj = createTextInjector({ platform: 'linux', keyboard: f.keyboard, clipboard: f.clipboard, sleep: f.sleep });

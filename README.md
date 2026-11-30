@@ -6,7 +6,7 @@ Push-to-talk speech-to-text for any app. Hold a hotkey, speak, release: what you
 - **Fully local** — whisper.cpp runs as a sidecar process; audio and text stay on your machine.
 - **Polish and English** — first-class, plus whisper auto-detection.
 - **Spoken punctuation** — say "comma" or "przecinek" and get a real comma.
-- **Paste or type** — insert text through the clipboard (fast, restores your clipboard) or simulated typing.
+- **Paste or type** — insert text through the clipboard (fast; your clipboard, including images and rich text, is restored afterwards) or simulated typing.
 - **Tray app** — a small tray icon shows the state: idle, recording, transcribing, paused or error; a settings window and a first-run wizard round it out.
 
 ## Install
@@ -36,6 +36,14 @@ While dictating you can speak punctuation:
 | new line | new line | nowa linia | nowa linia |
 
 With language auto-detect, both sets work. Known whisper hallucinations on silence or music (for example "Thanks for watching.") are discarded, and transcription that turns out to be just silence is dropped.
+
+## Known limitations
+
+- **Linux needs an X11 session.** Global hotkeys and typing into other apps don't work under Wayland yet; Dictum detects this and tells you. Injection also needs `xdotool` (`sudo apt install xdotool`).
+- **Windows: elevated (admin) windows.** Windows blocks a normal app from typing into a window that runs as administrator, so dictating into, e.g., an admin terminal does nothing. Run Dictum as administrator for that case.
+- **macOS needs Accessibility permission** to type into other apps (System Settings → Privacy & Security → Accessibility); Dictum shows a button for it.
+- **Polish works best with the `small` model or larger.** Dictum recommends `small` or bigger on any machine with at least 4 GB of RAM; `base` (the fallback for smaller machines) is noticeably weaker for Polish.
+- **Builds are not code-signed yet**, so Windows SmartScreen and macOS Gatekeeper will warn on first launch.
 
 ## Privacy
 

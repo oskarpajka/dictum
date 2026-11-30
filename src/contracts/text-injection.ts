@@ -10,6 +10,12 @@ export interface KeyboardDriver {
 export interface Clipboard {
   read(): Promise<string>;
   write(text: string): Promise<void>;
+  /**
+   * Optional full-fidelity save/restore (images, rich text, ...). When both exist the paste strategy uses them
+   * instead of read()/write() to save and restore the user's clipboard, so non-text content survives a dictation.
+   */
+  snapshot?(): Promise<unknown>;
+  restore?(snapshot: unknown): Promise<void>;
 }
 
 export interface TextInjector {

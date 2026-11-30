@@ -25,6 +25,7 @@ import { createUiohookKeySource } from '../modules/uiohook-keys/index.js';
 import { isSilent, trimSilence } from '../modules/vad/index.js';
 import { createElectronAdapter } from './electron-adapter.js';
 import { createFirstRunUi } from './first-run-ui.js';
+import { createElectronClipboard } from './clipboard.js';
 import { createIpcRegistry } from './ipc-registry.js';
 import { applyLaunchAtLogin } from './login.js';
 import { createModelDownloads, modelDownloadUrl } from './model-downloads.js';
@@ -115,12 +116,7 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
   const injector = createTextInjector({
     platform,
     keyboard: createNativeKeyboardDriver(platform, runner),
-    clipboard: {
-      read: async (): Promise<string> => electronClipboard.readText(),
-      write: async (text: string): Promise<void> => {
-        electronClipboard.writeText(text);
-      },
-    },
+    clipboard: createElectronClipboard(electronClipboard),
   });
 
   // Real key events come from uiohook (when available); the synthetic source

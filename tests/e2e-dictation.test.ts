@@ -67,8 +67,11 @@ describe.skipIf(!ready)('e2e dictation', () => {
 
       const result = waitFor(target, 'TEXTAREA:', 10_000);
       target.kill('SIGUSR2');
-      const text = (await result).toLowerCase();
-      expect(text).toContain('ask not what your country can do for you');
+      const out = await result;
+      expect(out.toLowerCase()).toContain('ask not what your country can do for you');
+      // The user's clipboard (an image plus text) survives the paste.
+      const clip = JSON.parse(/CLIPBOARD:(.*)/.exec(out)![1]!) as { text: string; hasImage: boolean };
+      expect(clip).toEqual({ text: 'user text', hasImage: true });
     } finally {
       for (const p of procs.reverse()) p.kill();
     }

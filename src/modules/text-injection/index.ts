@@ -16,15 +16,21 @@ export const createTextInjector: CreateTextInjector = opts => {
   const pasteRestoreDelayMs = opts.pasteRestoreDelayMs ?? 150;
   const pasteCombo = platform === 'darwin' ? ['Meta', 'V'] : ['Ctrl', 'V'];
 
+  // Full-fidelity snapshot when the clipboard adapter offers one, plain text otherwise.
+  const { snapshot, restore } = clipboard;
+  const save = (): Promise<unknown> => (snapshot && restore ? snapshot.call(clipboard) : clipboard.read());
+  const putBack = (saved: unknown): Promise<void> =>
+    snapshot && restore ? restore.call(clipboard, saved) : clipboard.write(saved as string);
+
   const paste = async (text: string): Promise<void> => {
-    const saved = await clipboard.read();
+    const saved = await save();
     await clipboard.write(text);
     try {
       await keyboard.pressCombo(pasteCombo);
       await sleep(pasteRestoreDelayMs);
     } finally {
       // Restore the user's clipboard even if the paste keystroke failed.
-      await clipboard.write(saved);
+      await putBack(saved);
     }
   };
 
