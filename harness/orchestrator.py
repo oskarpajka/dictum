@@ -259,14 +259,14 @@ def run_checks(wt: Path, module: str | None, out: Path) -> dict:
     res: dict = {}
     steps = [
         ("typecheck", ["npx", "tsc", "--noEmit"]),
-        ("lint", ["npx", "eslint", f"src/modules/{module}" if module else "."]),
+        ("lint", ["npx", "eslint", *(module_lint(module) if module else ["."])]),
         ("test", ["npx", "vitest", "run", f"tests/{module}.test.ts" if module else "tests",
                   "--reporter=json", f"--outputFile={out / 'vitest.json'}"]),
     ]
     text = []
     for name, cmd in steps:
         try:
-            p = sh(cmd, wt, timeout=300)
+            p = sh(cmd, wt, timeout=900)
             ok, body = p.returncode == 0, (p.stdout + p.stderr)
         except subprocess.TimeoutExpired:
             ok, body = False, "TIMEOUT"
@@ -368,7 +368,7 @@ def review(a, ctl, ledger, state, module: str, passing: list[dict]) -> str:
     prefixes = module_prefixes(module)
     srcs = {c["branch"]: candidate_source(c["branch"], a.base, prefixes) for c in passing}
     totals = {b: 0.0 for b in srcs}
-    contract = (REPO / f"src/contracts/{module}.ts").read_text()
+    contract = "\n\n".join((REPO / c).read_text() for c in module_contracts(module) if (REPO / c).exists())
     for r in range(a.reviewers):
         order = list(srcs)
         random.Random(r * 7919 + len(module)).shuffle(order)  # different order per reviewer to cut position bias
@@ -404,35 +404,54 @@ def review(a, ctl, ledger, state, module: str, passing: list[dict]) -> str:
 # --------------------------------------------------------------------------- phase 1/2: build
 
 def module_prefixes(module: str) -> list[str]:
-    return [f"src/modules/{module}/", *[p + "/" for p in MODULES[module].get("extraPaths", [])]]
+    spec = MODULES[module]
+    if "paths" in spec:
+        return [p.rstrip("/") + "/" for p in spec["paths"]]
+    return [f"src/modules/{module}/", *[p + "/" for p in spec.get("extraPaths", [])]]
+
+
+def module_contracts(module: str) -> list[str]:
+    return MODULES[module].get("contract", [f"src/contracts/{module}.ts", "src/contracts/common.ts"])
+
+
+def module_lint(module: str) -> list[str]:
+    return MODULES[module].get("lint", [f"src/modules/{module}"])
 
 
 def build_prompt(module: str) -> str:
-    exports = ", ".join(MODULES[module]["exports"])
-    extra = ""
+    spec = MODULES[module]
+    paths = module_prefixes(module)
+    contracts = "\n".join(f"- {c}" for c in module_contracts(module))
+    lint = " ".join(module_lint(module))
+    if "exports" in spec:
+        job = (f"Replace the stub in src/modules/{module}/index.ts with a real implementation. It must export: "
+               f"{', '.join(spec['exports'])}.\nYou may add more files inside src/modules/{module}/.")
+    else:
+        job = spec["job"]
     if module == "tray-settings":
-        extra = ("\nAlso create renderer/settings.html: a plain, accessible settings form (no external resources) with inputs "
-                 "whose ids are hotkey, language, model, injectMethod, trimSilence, launchAtLogin.\n")
-    return f"""You are implementing ONE module of Dictum, an open-source, fully local push-to-talk dictation app.
+        job += ("\nAlso create renderer/settings.html: a plain, accessible settings form (no external resources) with inputs "
+                "whose ids are hotkey, language, model, injectMethod, trimSilence, launchAtLogin.")
+    imports = spec.get("imports", "Do NOT import from other modules in src/modules/. Import types only from src/contracts/ (with the .js extension).")
+    deps = spec.get("deps", "Use only the Node standard library.")
+    return f"""You are implementing ONE part of Dictum, an open-source, fully local push-to-talk dictation app.
 
-Module: `{module}`
+Part: `{module}`
 
-Read exactly these files first, and only these (plus contracts they import):
+Read these files first (plus anything they import):
 - SPEC.md
-- src/contracts/{module}.ts and src/contracts/common.ts
+{contracts}
 - tests/{module}.test.ts  (this defines "done"; where the contract docs and the tests disagree, the tests win)
 
-Your job: replace the stub in src/modules/{module}/index.ts with a real implementation. It must export: {exports}.
-You may add more files inside src/modules/{module}/.{extra}
+Your job: {job}
 Hard rules:
-- Do NOT modify contracts, tests, configs, package.json or anything outside src/modules/{module}/. Such changes are reverted automatically.
-- Do NOT install packages or run npm install. Use only the Node standard library. node_modules is already present.
-- Do NOT import from other modules in src/modules/. Import types only from src/contracts/ (with the .js extension).
-- No `any`, no console.*, files at most 400 lines. Do not commit; the harness does.
+- Only create or modify files under: {', '.join(paths)}. Everything else (contracts, tests, configs, package.json) is frozen; changes there are reverted automatically.
+- Do NOT install packages or run npm install. {deps} node_modules is already present.
+- {imports}
+- No `any`, no console.* in TypeScript (process.stderr.write is fine for the shell), files at most 400 lines. Do not commit; the harness does.
 
 Iterate until all three commands pass, then stop:
   npx tsc --noEmit
-  npx eslint src/modules/{module}
+  npx eslint {lint}
   npx vitest run tests/{module}.test.ts
 
 Write simple, readable code: a reviewer picks the most readable and simplest passing implementation among several.

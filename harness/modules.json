@@ -1,13 +1,78 @@
 {
-  "config-store":    {"exports": {"createConfigStore": "CreateConfigStore"}},
-  "hotkey":          {"exports": {"createHotkeyListener": "CreateHotkeyListener", "parseAccelerator": "ParseAccelerator"}},
-  "audio-capture":   {"exports": {"createRecorder": "CreateRecorder", "encodeWav": "EncodeWav"}},
-  "vad":             {"exports": {"trimSilence": "TrimSilence", "isSilent": "IsSilent"}},
-  "model-picker":    {"exports": {"createModelPicker": "CreateModelPicker"}},
-  "whisper-sidecar": {"exports": {"createWhisperSidecar": "CreateWhisperSidecar"}},
-  "postprocess":     {"exports": {"postprocess": "Postprocess"}},
-  "text-injection":  {"exports": {"createTextInjector": "CreateTextInjector", "createNativeKeyboardDriver": "CreateNativeKeyboardDriver"}},
-  "tray-settings":   {"exports": {"createTrayController": "CreateTrayController"}, "extraPaths": ["renderer"]},
-  "first-run":       {"exports": {"runFirstRun": "RunFirstRun", "needsFirstRun": "NeedsFirstRun"}},
-  "app-controller":  {"exports": {"createAppController": "CreateAppController"}}
+ "config-store": {
+  "exports": {
+   "createConfigStore": "CreateConfigStore"
+  }
+ },
+ "hotkey": {
+  "exports": {
+   "createHotkeyListener": "CreateHotkeyListener",
+   "parseAccelerator": "ParseAccelerator"
+  }
+ },
+ "audio-capture": {
+  "exports": {
+   "createRecorder": "CreateRecorder",
+   "encodeWav": "EncodeWav"
+  }
+ },
+ "vad": {
+  "exports": {
+   "trimSilence": "TrimSilence",
+   "isSilent": "IsSilent"
+  }
+ },
+ "model-picker": {
+  "exports": {
+   "createModelPicker": "CreateModelPicker"
+  }
+ },
+ "whisper-sidecar": {
+  "exports": {
+   "createWhisperSidecar": "CreateWhisperSidecar"
+  }
+ },
+ "postprocess": {
+  "exports": {
+   "postprocess": "Postprocess"
+  }
+ },
+ "text-injection": {
+  "exports": {
+   "createTextInjector": "CreateTextInjector",
+   "createNativeKeyboardDriver": "CreateNativeKeyboardDriver"
+  }
+ },
+ "tray-settings": {
+  "exports": {
+   "createTrayController": "CreateTrayController"
+  },
+  "extraPaths": [
+   "renderer"
+  ]
+ },
+ "first-run": {
+  "exports": {
+   "runFirstRun": "RunFirstRun",
+   "needsFirstRun": "NeedsFirstRun"
+  }
+ },
+ "app-controller": {
+  "exports": {
+   "createAppController": "CreateAppController"
+  }
+ },
+ "node-adapters": {
+  "exports": {
+   "createNodeProcessRunner": "CreateNodeProcessRunner",
+   "createNodeFs": "CreateNodeFs",
+   "createFetchDownloader": "CreateFetchDownloader"
+  }
+ },
+ "uiohook-keys": {
+  "exports": {
+   "keycodeToKey": "KeycodeToKey",
+   "createUiohookKeySource": "CreateUiohookKeySource"
+  }
+ }
 }

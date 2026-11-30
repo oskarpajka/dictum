@@ -9,13 +9,20 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "npm run build && electron ."
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "electron": "^33.4.11",
     "eslint": "^9.39.5",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^3.2.7"
-  }
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.5"
+  },
+  "main": "dist/shell/main.js"
 }

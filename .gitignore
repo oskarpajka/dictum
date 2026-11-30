@@ -7,3 +7,6 @@ harness/*.log
 STOP
 harness/state.json
 harness/orchestrator.log
+shots/
+__pycache__/
+shots/
