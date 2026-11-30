@@ -30,6 +30,6 @@ if (!app.requestSingleInstanceLock()) {
   });
   void app.whenReady().then(async () => {
     const ctx = await bootApp();
-    if (flags.smokeReport !== undefined) await runSmokeReport(ctx, flags.smokeReport);
+    if (flags.smokeReport !== undefined) await runSmokeReport(ctx, flags);
   }, fail);
 }
