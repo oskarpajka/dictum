@@ -3,6 +3,7 @@ import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
 
 export const REPO = resolve('.');
@@ -19,13 +20,15 @@ export async function startXvfb(): Promise<{ display: string; stop: () => void }
   return { display: `:${n}`, stop: () => proc.kill() };
 }
 
-export async function launchApp(display: string, extraArgs: string[] = []): Promise<{ app: ElectronApplication; userData: string }> {
+/** env: overrides for the app process only (e.g. a PATH without xdotool), never for the test runner. */
+export async function launchApp(display: string, extraArgs: string[] = [], env: Record<string, string> = {}): Promise<{ app: ElectronApplication; userData: string }> {
   const userData = mkdtempSync(join(tmpdir(), 'dictum-ui-'));
   const app = await _electron.launch({
-    executablePath: join(REPO, 'node_modules/.bin/electron'),
+    // The real binary, not the node_modules/.bin wrapper (that needs `node` on PATH).
+    executablePath: createRequire(import.meta.url)('electron') as string,
     cwd: REPO,
     args: ['.', ...FLAGS, `--user-data-dir=${userData}`, ...extraArgs],
-    env: { ...process.env, DISPLAY: display },
+    env: { ...process.env, DISPLAY: display, ...env },
   });
   return { app, userData };
 }

@@ -50,10 +50,8 @@ describe('system checks in the app', () => {
   let app: ElectronApplication;
   beforeAll(async () => {
     build();
-    process.env.XDG_SESSION_TYPE = 'wayland';
-    process.env.PATH = '/nonexistent-bin';
     x = await startXvfb();
-    ({ app } = await launchApp(x.display));
+    ({ app } = await launchApp(x.display, [], { XDG_SESSION_TYPE: 'wayland', PATH: '/nonexistent-bin' }));
   }, 120_000);
   afterAll(async () => { await app?.close(); x?.stop(); });
 
