@@ -4,47 +4,56 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dictum Settings</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 28rem; }
-    fieldset { border: 1px solid #999; margin-bottom: 1rem; }
-    label { display: block; margin: 0.5rem 0; }
-    .hint { color: #555; font-size: 0.9em; }
-    #status { margin-left: 1rem; color: #2a7f2a; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <h1>Dictum Settings</h1>
   <form id="settings">
-    <label for="hotkey">Push-to-talk hotkey</label>
-    <input id="hotkey" name="hotkey" type="text" autocomplete="off" required>
-    <p class="hint">Electron-style accelerator, e.g. Ctrl+Shift+Space. Changes are saved automatically.</p>
+    <section>
+      <h2>Dictation</h2>
+      <label for="hotkey">Push-to-talk hotkey</label>
+      <input id="hotkey" name="hotkey" type="text" readonly autocomplete="off" spellcheck="false">
+      <p class="hint">Click the field, then press a key combination (e.g. Ctrl+Shift+Space). Escape cancels.</p>
+      <label class="check" for="trimSilence">
+        <input id="trimSilence" name="trimSilence" type="checkbox">
+        Trim leading and trailing silence
+      </label>
+    </section>
 
-    <label for="language">Language</label>
-    <select id="language" name="language">
-      <option value="auto">Auto-detect</option>
-      <option value="en">English</option>
-      <option value="pl">Polish</option>
-    </select>
+    <section>
+      <h2>Language &amp; model</h2>
+      <label for="language">Language</label>
+      <select id="language" name="language">
+        <option value="auto">Auto-detect</option>
+        <option value="en">English</option>
+        <option value="pl">Polish</option>
+      </select>
+      <p class="hint">Spoken punctuation is understood in English and Polish.</p>
 
-    <label for="model">Model</label>
-    <select id="model" name="model"></select>
+      <label for="model">Model</label>
+      <select id="model" name="model"></select>
+      <p class="hint">Bigger models are more accurate but slower. Downloaded once, stored locally.</p>
+    </section>
 
-    <fieldset>
-      <legend>Text injection</legend>
+    <section>
+      <h2>Output</h2>
       <label for="injectMethod">How text is typed into the focused window</label>
       <select id="injectMethod" name="injectMethod">
-        <option value="paste">Paste via clipboard (fast)</option>
+        <option value="paste">Paste via clipboard (fast, restores the clipboard)</option>
         <option value="type">Simulated typing</option>
       </select>
-    </fieldset>
+    </section>
 
-    <label for="trimSilence">Trim leading and trailing silence</label>
-    <input id="trimSilence" name="trimSilence" type="checkbox">
+    <section>
+      <h2>System</h2>
+      <label class="check" for="launchAtLogin">
+        <input id="launchAtLogin" name="launchAtLogin" type="checkbox">
+        Start Dictum when I log in
+      </label>
+    </section>
 
-    <label for="launchAtLogin">Start Dictum when I log in</label>
-    <input id="launchAtLogin" name="launchAtLogin" type="checkbox">
-
-    <span id="status" role="status" aria-live="polite"></span>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <p class="error" id="error"></p>
   </form>
   <script src="settings.js"></script>
 </body>
