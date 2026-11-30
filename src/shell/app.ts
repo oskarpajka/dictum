@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Language, Platform } from '../contracts/common.js';
 import type { ConfigStore } from '../contracts/config-store.js';
 import type { AppController } from '../contracts/app-controller.js';
+import type { DictumConfig } from '../contracts/config-store.js';
 import type { Recorder } from '../contracts/audio-capture.js';
 import type { KeyEventSource } from '../contracts/hotkey.js';
 import type { ModelPicker } from '../contracts/model-picker.js';
@@ -11,7 +12,7 @@ import type { TrayController } from '../contracts/tray-settings.js';
 import type { SidecarFs, WhisperSidecar } from '../contracts/whisper-sidecar.js';
 import type { SystemFacts } from '../contracts/system-checks.js';
 import { createConfigStore } from '../modules/config-store/index.js';
-import { createHotkeyListener } from '../modules/hotkey/index.js';
+import { createHotkeyListener, parseAccelerator } from '../modules/hotkey/index.js';
 import { createRecorder, encodeWav } from '../modules/audio-capture/index.js';
 import { createModelPicker } from '../modules/model-picker/index.js';
 import { createWhisperSidecar } from '../modules/whisper-sidecar/index.js';
@@ -153,10 +154,20 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
     tray?.openSettings();
   });
 
+  // config-store only knows a hotkey must be non-empty; the shell is the one place that can also run the hotkey
+  // parser, so a typo is rejected (settings shows the error) instead of saving a hotkey that never fires.
+  const checkedConfig = {
+    get: () => config.get(),
+    update: async (patch: Partial<DictumConfig>): Promise<DictumConfig> => {
+      if (patch.hotkey !== undefined) parseAccelerator(patch.hotkey);
+      return config.update(patch);
+    },
+  };
+
   tray = createTrayController({
     electron: attention.electron,
     icons: iconPaths(),
-    config,
+    config: checkedConfig,
     listModels: () => picker.list(),
     onTogglePause: () => controller.setPaused(controller.getState() !== 'paused'),
   });
@@ -205,7 +216,20 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
     });
     void runFirstRun({
       ui,
-      config,
+      config: {
+        get: () => config.get(),
+        // The wizard must not fail over a typo: an unparsable hotkey keeps the current one.
+        update: (patch) => {
+          if (patch.hotkey === undefined) return config.update(patch);
+          try {
+            parseAccelerator(patch.hotkey);
+            return config.update(patch);
+          } catch {
+            warn('first-run: ignoring an invalid hotkey and keeping the current one');
+            return config.update({ ...patch, hotkey: config.get().hotkey });
+          }
+        },
+      },
       checkMic: () => mic.probe(),
       requestMic: () => mic.probe(),
       models: picker.list(),

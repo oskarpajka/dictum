@@ -66,6 +66,15 @@ describe('ui polish', () => {
     await eventually(() => readConfig(userData).hotkey === 'Ctrl+Alt+A');
   }, 30_000);
 
+  it('rejects a hotkey the global hook cannot use', async () => {
+    const s = await windowByPage(app, 'settings.html');
+    const before = readConfig(userData).hotkey;
+    const res = await s.evaluate(() => (window as unknown as { dictum: { updateSettings(p: object): Promise<unknown> } }).dictum
+      .updateSettings({ hotkey: 'Ctrl+Shft+Space' }).then(() => 'saved', () => 'rejected'));
+    expect(res).toBe('rejected');
+    expect(readConfig(userData).hotkey).toBe(before);
+  }, 30_000);
+
   it('changing language persists', async () => {
     const s = await windowByPage(app, 'settings.html');
     await s.locator('#language').selectOption('pl');
