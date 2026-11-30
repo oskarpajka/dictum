@@ -197,7 +197,7 @@ GIT_LOCK = threading.Lock()
 
 
 def sh(cmd: list[str], cwd: Path, timeout: int = 600, check: bool = False) -> subprocess.CompletedProcess:
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout,
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=timeout,
                        env={**os.environ, **GIT_ENV, "CI": "1", "FORCE_COLOR": "0"})
     if check and p.returncode != 0:
         raise RuntimeError(f"{' '.join(cmd)} failed: {p.stderr.strip()[:500]}")
@@ -355,7 +355,9 @@ def chat(a, ctl: Control, ledger: Ledger, prompt: str, module: str, role: str) -
 
 
 def candidate_source(branch: str, base: str, prefixes: list[str]) -> tuple[str, int]:
-    files = [f for f in git("diff", "--name-only", f"{base}..{branch}").splitlines() if allowed(f, prefixes)]
+    binary = (".png", ".ico", ".icns", ".jpg", ".wav", ".bin")
+    files = [f for f in git("diff", "--name-only", f"{base}...{branch}").splitlines()
+             if allowed(f, prefixes) and not f.endswith(binary)]
     parts, loc = [], 0
     for f in sorted(files):
         src = git("show", f"{branch}:{f}", check=False)
@@ -625,7 +627,8 @@ def phase_integrate(a, ctl, ledger, state) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--phase", choices=["build", "integrate", "all"], default="all")
+    ap.add_argument("--phase", choices=["build", "review", "integrate", "all"], default="all",
+                    help="review = re-pick winners from saved results without rebuilding")
     ap.add_argument("--modules", default=",".join(MODULES), help="comma-separated (build phase)")
     ap.add_argument("--n", type=int, default=8, help="builder agents per module")
     ap.add_argument("--integ-n", type=int, default=5, help="integration fixer agents")
@@ -670,7 +673,12 @@ def main() -> None:
     try:
         if a.phase in ("build", "all"):
             phase_build(a, ctl, ledger, state, modules)
-        if a.phase in ("integrate", "all") and not ctl.stop_reason:
+        if a.phase == "review":
+            state.set(["phase"], "review")
+            for m in modules:
+                rs = [json.loads(f.read_text()) for f in sorted((RUNS / m).glob("*/result.json"))]
+                pick_winner(a, ctl, ledger, state, m, rs)
+        if a.phase in ("review", "integrate", "all") and not ctl.stop_reason:
             phase_integrate(a, ctl, ledger, state)
     except Stopped:
         pass
