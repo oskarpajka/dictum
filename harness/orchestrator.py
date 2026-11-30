@@ -171,6 +171,7 @@ class Control:
                 os.killpg(p.pid, signal.SIGTERM)  # vibe writes its export on SIGTERM
             except ProcessLookupError:
                 pass
+        reap_orphans()
 
     def check(self) -> None:
         if self.stop_reason:
@@ -200,6 +201,14 @@ class Control:
             if STOP_FILE.exists():
                 self.stop("STOP file present")
             time.sleep(2)
+
+
+def reap_orphans() -> None:
+    """Agents' test runs (xvfb-run, Electron, whisper-cli) start their own sessions and escape killpg.
+    Kill anything still running from the worktrees or the agents' whisper/Electron test processes."""
+    time.sleep(5)
+    for pattern in ("dictum-worktrees", "whisper-cli -m"):
+        subprocess.run(["pkill", "-f", pattern], capture_output=True)
 
 
 # --------------------------------------------------------------------------- git helpers
@@ -559,12 +568,12 @@ Current failures (truncated):
 """
 
 
-def phase_integrate(a, ctl, ledger, state) -> None:
+def phase_integrate(a, ctl, ledger, state, modules: list[str]) -> None:
     state.set(["phase"], "integrate")
     wt = Path(a.worktrees) / "integration"
     make_worktree(wt, "integration-merged", a.base)
     merged, missing = [], []
-    for m in MODULES:
+    for m in modules:  # only this run's modules; earlier waves are already in the base
         b = f"candidate/{m}"
         if git("rev-parse", "--verify", "-q", b, check=False):
             p = sh(["git", "merge", "--no-ff", "--no-edit", "-m", f"integrate {m}", b], wt)
@@ -690,10 +699,11 @@ def main() -> None:
                 rs = [json.loads(f.read_text()) for f in sorted((RUNS / m).glob("*/result.json"))]
                 pick_winner(a, ctl, ledger, state, m, rs)
         if a.phase in ("review", "integrate", "all") and not ctl.stop_reason:
-            phase_integrate(a, ctl, ledger, state)
+            phase_integrate(a, ctl, ledger, state, modules)
     except Stopped:
         pass
     finally:
+        reap_orphans()
         git("worktree", "prune", check=False)
         state.set(["stopped"], ctl.stop_reason)
         state.set(["finished"], now())

@@ -21,7 +21,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx eslint .
       # Unit + integration tests run everywhere; the Electron smoke test needs Xvfb (Linux job below).
-      - run: npx vitest run --exclude tests/electron-shell.test.ts --exclude tests/ui-polish.test.ts --exclude tests/recording-overlay.test.ts --exclude tests/packaging.test.ts --exclude tests/e2e-dictation.test.ts
+      - run: npx vitest run --exclude tests/electron-shell.test.ts --exclude tests/ui-polish.test.ts --exclude tests/recording-overlay.test.ts --exclude tests/packaging.test.ts --exclude tests/e2e-dictation.test.ts --exclude tests/runtime-settings.test.ts
 
   electron-e2e:
     runs-on: ubuntu-latest
@@ -39,7 +39,7 @@ jobs:
           cmake -S "$RUNNER_TEMP/whisper" -B "$RUNNER_TEMP/whisper/build" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/whisper/build" -j4 --target whisper-cli
           curl -sL -o "$RUNNER_TEMP/ggml-base.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
-      - run: npx vitest run tests/electron-shell.test.ts tests/ui-polish.test.ts tests/recording-overlay.test.ts tests/e2e-dictation.test.ts tests/packaging.test.ts
+      - run: npx vitest run tests/electron-shell.test.ts tests/ui-polish.test.ts tests/recording-overlay.test.ts tests/e2e-dictation.test.ts tests/runtime-settings.test.ts tests/packaging.test.ts
         env:
           DICTUM_WHISPER_BIN: ${{ runner.temp }}/whisper/build/bin/whisper-cli
           DICTUM_MODEL: ${{ runner.temp }}/ggml-base.bin
