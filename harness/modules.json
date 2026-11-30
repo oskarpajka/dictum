@@ -74,5 +74,32 @@
    "keycodeToKey": "KeycodeToKey",
    "createUiohookKeySource": "CreateUiohookKeySource"
   }
+ },
+ "electron-shell": {
+  "contract": [
+   "src/contracts/electron-shell.md",
+   "src/contracts/common.ts",
+   "src/contracts/config-store.ts",
+   "src/contracts/hotkey.ts",
+   "src/contracts/audio-capture.ts",
+   "src/contracts/tray-settings.ts",
+   "src/contracts/first-run.ts",
+   "src/contracts/app-controller.ts",
+   "src/contracts/whisper-sidecar.ts",
+   "src/contracts/node-adapters.ts",
+   "src/contracts/uiohook-keys.ts"
+  ],
+  "paths": [
+   "src/shell",
+   "renderer",
+   "resources"
+  ],
+  "lint": [
+   "src/shell",
+   "renderer"
+  ],
+  "job": "Build the real Electron app shell exactly as described in src/contracts/electron-shell.md: main process, preload, renderer pages (settings, first-run, hidden mic window), icons, and both CLI modes (--smoke-report and --transcribe-file). The existing renderer/settings.html may be reused or improved.",
+  "imports": "The shell is the only part allowed to import the real implementations from src/modules/*/index.js. Do not modify src/modules/.",
+  "deps": "Allowed packages: electron and uiohook-napi (already installed), plus the Node standard library."
  }
 }
