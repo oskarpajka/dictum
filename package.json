@@ -26,5 +26,6 @@
   "dependencies": {
     "uiohook-napi": "^1.5.5"
   },
-  "main": "dist/shell/main.js"
+  "main": "dist/shell/main.js",
+  "author": "Common-Branch"
 }

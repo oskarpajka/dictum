@@ -57,6 +57,15 @@ describe('ui polish', () => {
     expect(readConfig(userData).hotkey).toBe('Ctrl+Alt+K');
   }, 30_000);
 
+  it('records physical keys, so AltGr/Option layouts work', async () => {
+    const s = await windowByPage(app, 'settings.html');
+    await s.locator('#hotkey').click();
+    // Simulate a layout where Ctrl+Alt+A produces 'ą' (Polish AltGr): only event.code says 'KeyA'.
+    await s.locator('#hotkey').dispatchEvent('keydown', { key: 'ą', code: 'KeyA', ctrlKey: true, altKey: true, bubbles: true });
+    await eventually(async () => (await s.locator('#hotkey').inputValue()) === 'Ctrl+Alt+A');
+    await eventually(() => readConfig(userData).hotkey === 'Ctrl+Alt+A');
+  }, 30_000);
+
   it('changing language persists', async () => {
     const s = await windowByPage(app, 'settings.html');
     await s.locator('#language').selectOption('pl');

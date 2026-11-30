@@ -99,9 +99,10 @@ export function createMicSource(opts: MicSourceOptions): MicBundle {
   async function rawProbe(): Promise<MicStatus> {
     const window = await ensureWindow();
     const status = new Promise<MicStatus>((resolve) => {
+      // No answer yet is not a refusal: the macOS permission dialog can stay open for a long time.
       const timer = setTimeout(() => {
         resultWaiter = null;
-        resolve('denied');
+        resolve('prompt');
       }, PROBE_TIMEOUT_MS);
       resultWaiter = (value: MicStatus): void => {
         clearTimeout(timer);

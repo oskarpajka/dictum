@@ -45,13 +45,17 @@ const hotkey = el('hotkey');
 let recording = false;
 
 // Canonical key names, matching src/contracts/hotkey.ts.
-const NAMED_KEYS = { ' ': 'Space', Enter: 'Enter', Tab: 'Tab', Backspace: 'Backspace' };
+const NAMED_KEYS = { Space: 'Space', Enter: 'Enter', NumpadEnter: 'Enter', Tab: 'Tab', Backspace: 'Backspace' };
 
-function keyName(key) {
-  if (NAMED_KEYS[key] !== undefined) return NAMED_KEYS[key];
-  if (/^[a-z]$/i.test(key)) return key.toUpperCase();
-  if (/^[0-9]$/.test(key)) return key;
-  if (/^f([1-9]|1[0-9]|2[0-4])$/i.test(key)) return `F${key.slice(1)}`;
+// Uses the physical key (event.code), not the produced character (event.key): with Option on macOS or AltGr on
+// e.g. a Polish layout, Ctrl+Alt+A yields 'ą' and could never be recorded. The global hook also sees physical keys.
+function keyName(code) {
+  if (NAMED_KEYS[code] !== undefined) return NAMED_KEYS[code];
+  let m = /^Key([A-Z])$/.exec(code);
+  if (m) return m[1];
+  m = /^Digit([0-9])$/.exec(code);
+  if (m) return m[1];
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return code;
   return null; // not a recordable key
 }
 
@@ -84,7 +88,7 @@ hotkey.addEventListener('keydown', (event) => {
   }
   // A bare modifier alone never saves; wait for the rest of the combination.
   if (['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) return;
-  const key = keyName(event.key);
+  const key = keyName(event.code);
   if (key === null) return;
   hotkey.value = accelerator(event, key);
   setRecording(false);

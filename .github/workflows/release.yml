@@ -1,0 +1,73 @@
+name: Release
+# Push a tag like v0.1.0 (or run manually) to build installers for all three platforms and attach them to a
+# DRAFT GitHub release. Nothing is published until a maintainer publishes the draft.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            targets: --win nsis
+          - os: macos-latest
+            targets: --mac dmg
+          - os: ubuntu-latest
+            targets: --linux AppImage deb
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+        if: runner.os != 'Linux'
+      - run: npm run build
+      - name: Fetch whisper-cli (Windows from the official release zip, macOS/Linux via a cmake build)
+        run: node scripts/fetch-whisper.mjs
+      - name: Build installers
+        # Signing is optional: with these secrets set, electron-builder signs (and notarizes on macOS);
+        # without them it builds unsigned installers instead of failing.
+        run: npx electron-builder ${{ matrix.targets }} --config electron-builder.yml --publish never
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+
+  draft-release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create a draft release with the installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "Dictum $GITHUB_REF_NAME"

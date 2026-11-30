@@ -66,6 +66,10 @@ On Linux and macOS `scripts/fetch-whisper.mjs` clones and builds whisper.cpp, so
 
 The test suite: `npm run typecheck`, `npm run lint`, `npm test` (Vitest).
 
+### Releasing
+
+Push a tag such as `v0.1.0`. The [Release workflow](.github/workflows/release.yml) builds the Windows (NSIS), macOS (dmg) and Linux (AppImage, deb) installers and attaches them to a **draft** GitHub release, which a maintainer publishes. Builds are signed only when the `CSC_LINK`/`CSC_KEY_PASSWORD` (and, for macOS notarization, `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID`) repository secrets are set; otherwise they are unsigned.
+
 ## How it was built
 
 Dictum was built by a swarm of coding agents against frozen module contracts; a small harness ran the agents, reviewed the candidates and merged the winners. See [harness/README.md](harness/README.md) for how that worked, and [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute by hand.

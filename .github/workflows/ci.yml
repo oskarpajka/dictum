@@ -43,6 +43,9 @@ jobs:
         env:
           DICTUM_WHISPER_BIN: ${{ runner.temp }}/whisper/build/bin/whisper-cli
           DICTUM_MODEL: ${{ runner.temp }}/ggml-base.bin
+      # After the tests: they compile dist/ and put whisper-cli into resources/bin, as a release build does.
+      - name: Build the Linux installers (AppImage + deb)
+        run: npx electron-builder --linux AppImage deb --config electron-builder.yml --publish never
 
   # Real transcription on Windows and macOS: fetch the whisper binary the way releases do, package the app,
   # and transcribe tests/fixtures/jfk.wav through the packaged build.
@@ -53,8 +56,10 @@ jobs:
         include:
           - os: windows-latest
             target: --win dir
+            installers: --win nsis
           - os: macos-latest
             target: --mac dir
+            installers: --mac dmg
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -87,3 +92,7 @@ jobs:
           "$exe" --transcribe-file="$PWD/tests/fixtures/jfk.wav" --model-path="$RUNNER_TEMP/ggml-base.bin" --language=en > out2.txt
           cat out2.txt
           grep -qi "ask not what your country can do for you" out2.txt
+      - name: Build the real installers (catches broken installer config before a release)
+        run: npx electron-builder ${{ matrix.installers }} --config electron-builder.yml --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
