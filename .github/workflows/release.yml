@@ -1,6 +1,7 @@
 name: Release
-# Push a tag like v0.1.0 (or run manually) to build installers for all three platforms and attach them to a
-# DRAFT GitHub release. Nothing is published until a maintainer publishes the draft.
+# Push a tag like v0.1.0, or run this workflow manually on main, to build installers for all three platforms and
+# attach them to a DRAFT GitHub release named after package.json's version. Nothing is published (and, for a manual
+# run, no tag exists) until a maintainer publishes the draft.
 on:
   push:
     tags: ['v*']
@@ -60,9 +61,15 @@ jobs:
 
   draft-release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Release tag (the pushed tag, or v<package.json version> for a manual run)
+        id: tag
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "name=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT";
+          else echo "name=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -70,4 +77,6 @@ jobs:
       - name: Create a draft release with the installers
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "Dictum $GITHUB_REF_NAME"
+        run: >-
+          gh release create "${{ steps.tag.outputs.name }}" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --draft --generate-notes --title "Dictum ${{ steps.tag.outputs.name }}"

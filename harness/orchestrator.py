@@ -404,8 +404,11 @@ def review(a, ctl, ledger, state, module: str, passing: list[dict]) -> str:
                   f"covering every candidate.")
         try:
             text = chat(a, ctl, ledger, prompt + "\nDo not use any tools; answer directly.", module, f"reviewer{r + 1}")
-            m = re.search(r'\{\s*"scores".*\}', text, re.S)
-            scores = json.loads(m.group(0))["scores"] if m else {}
+            # Decode only the first JSON object: reviewers sometimes add text (or more JSON) after it.
+            start = text.find('{"scores"')
+            if start < 0:
+                start = text.find("{")
+            scores = json.JSONDecoder().raw_decode(text[start:])[0]["scores"] if start >= 0 else {}
         except Stopped:
             raise
         except Exception as e:

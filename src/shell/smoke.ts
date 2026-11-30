@@ -47,6 +47,8 @@ async function simulateDictation(ctx: AppContext): Promise<DictationReport> {
   await sleep(DICTATION_HOLD_MS);
   for (const key of keys) ctx.syntheticKeys.emit({ key, type: 'up' });
   await ctx.controller.idle();
+  // The pill plays a short exit animation ('Typed' or the error shake) before hiding.
+  for (let waited = 0; waited < 3000 && ctx.overlay.isVisible(); waited += 100) await sleep(100);
 
   return {
     states,

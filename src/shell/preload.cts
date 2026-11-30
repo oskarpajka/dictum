@@ -70,6 +70,11 @@ contextBridge.exposeInMainWorld('dictumMic', {
 
 // Recording overlay (renderer/overlay.js).
 contextBridge.exposeInMainWorld('dictumOverlay', {
+  onText: (callback: (segment: string) => void): void => {
+    ipcRenderer.on('overlay:text', (_event, segment: string) => {
+      callback(segment);
+    });
+  },
   onState: (callback: (state: string) => void): void => {
     ipcRenderer.on('overlay:state', (_event, state: string) => {
       callback(state);
