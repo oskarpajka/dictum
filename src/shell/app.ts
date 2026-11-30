@@ -8,7 +8,7 @@ import type { Recorder } from '../contracts/audio-capture.js';
 import type { KeyEventSource } from '../contracts/hotkey.js';
 import type { ModelPicker } from '../contracts/model-picker.js';
 import type { TrayController } from '../contracts/tray-settings.js';
-import type { WhisperSidecar } from '../contracts/whisper-sidecar.js';
+import type { SidecarFs, WhisperSidecar } from '../contracts/whisper-sidecar.js';
 import { createConfigStore } from '../modules/config-store/index.js';
 import { createHotkeyListener } from '../modules/hotkey/index.js';
 import { createRecorder, encodeWav } from '../modules/audio-capture/index.js';
@@ -25,6 +25,8 @@ import { isSilent, trimSilence } from '../modules/vad/index.js';
 import { createElectronAdapter } from './electron-adapter.js';
 import { createFirstRunUi } from './first-run-ui.js';
 import { createIpcRegistry } from './ipc-registry.js';
+import { applyLaunchAtLogin } from './login.js';
+import { createModelDownloads, modelDownloadUrl } from './model-downloads.js';
 import { createSyntheticKeySource, mergeKeySources, type SyntheticKeySource } from './key-source.js';
 import { errorText, warn } from './log.js';
 import { createMicSource } from './mic-source.js';
@@ -58,11 +60,17 @@ async function transcribeWith(
   sidecar: WhisperSidecar,
   picker: ModelPicker,
   config: ConfigStore,
+  fs: SidecarFs,
+  modelsDir: string,
   wav: Uint8Array,
   language: Language,
 ): Promise<string> {
   const model = picker.get(config.get().modelId);
-  const modelPath = await sidecar.ensureModel(model);
+  const modelPath = join(modelsDir, model.fileName);
+  // Dictation never downloads implicitly: the settings page (or first run) must have downloaded the model.
+  if (!(await fs.exists(modelPath))) {
+    throw new Error(`Model ${model.id} is not downloaded yet`);
+  }
   return sidecar.transcribe(wav, { modelPath, language });
 }
 
@@ -86,14 +94,18 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
 
   const picker = createModelPicker();
   const runner = createNodeProcessRunner();
+  const modelsDir = join(userData, 'models');
   const sidecar = createWhisperSidecar({
     binaryPath: resolveWhisperBin(opts.whisperBin),
-    modelsDir: join(userData, 'models'),
+    modelsDir,
     tempDir: tmpdir(),
     runner,
     fs: nodeFs,
     downloader: createFetchDownloader(),
   });
+
+  // Background model downloads for the settings page (at most one at a time, reported over IPC).
+  const downloads = createModelDownloads({ sidecar, picker, modelsDir, fs: nodeFs, registry });
 
   const platform = process.platform as Platform;
   const injector = createTextInjector({
@@ -127,7 +139,7 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
     trimSilence,
     isSilent,
     encodeWav,
-    transcribe: (wav, language) => transcribeWith(sidecar, picker, config, wav, language),
+    transcribe: (wav, language) => transcribeWith(sidecar, picker, config, nodeFs, modelsDir, wav, language),
     postprocess: (text, language) => postprocess(text, { language }),
     inject: (text, method) => injector.inject(text, method),
     getConfig: () => config.get(),
@@ -156,12 +168,15 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
     else warn(`state ${event.state}`);
   });
 
+  applyLaunchAtLogin(config.get().launchAtLogin);
   config.onChange((next) => {
     try {
       hotkeyListener.setHotkey(next.hotkey);
     } catch (error) {
       warn(`could not apply hotkey "${next.hotkey}" (${errorText(error)})`);
     }
+    applyLaunchAtLogin(next.launchAtLogin);
+    downloads.ensureFor(next.modelId);
   });
 
   let firstRunWindowOpened = false;
@@ -183,7 +198,7 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
         config.get().language,
       ).id,
       downloadModel: async (model, onProgress) => {
-        await sidecar.ensureModel(model, onProgress);
+        await sidecar.ensureModel({ ...model, url: modelDownloadUrl(model) }, onProgress);
       },
     }).catch((error) => {
       warn(`first-run setup failed (${errorText(error)})`);
