@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dictum Settings</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Dictum Settings</h1>
+  <form id="settings">
+    <section id="systemCheck" aria-label="System check">
+      <h2>System check</h2>
+      <div id="systemCheckAlerts"></div>
+    </section>
+
+    <section>
+      <h2>Dictation</h2>
+      <label for="hotkey">Push-to-talk hotkey</label>
+      <input id="hotkey" name="hotkey" type="text" readonly autocomplete="off" spellcheck="false">
+      <p class="hint">Click the field, then press a key combination (e.g. Ctrl+Shift+Space). Escape cancels.</p>
+      <label class="check" for="trimSilence">
+        <input id="trimSilence" name="trimSilence" type="checkbox">
+        Trim leading and trailing silence
+      </label>
+    </section>
+
+    <section>
+      <h2>Language &amp; model</h2>
+      <label for="language">Language</label>
+      <select id="language" name="language">
+        <option value="auto">Auto-detect</option>
+        <option value="en">English</option>
+        <option value="pl">Polish</option>
+      </select>
+      <p class="hint">Spoken punctuation is understood in English and Polish.</p>
+
+      <label for="model">Model</label>
+      <select id="model" name="model"></select>
+      <p id="modelStatus" class="model-status"></p>
+      <progress id="modelProgress" max="100" hidden></progress>
+      <p id="modelError" class="error"></p>
+      <p class="hint">Bigger models are more accurate but slower. Downloaded once, stored locally.</p>
+    </section>
+
+    <section>
+      <h2>Output</h2>
+      <label for="injectMethod">How text is typed into the focused window</label>
+      <select id="injectMethod" name="injectMethod">
+        <option value="paste">Paste via clipboard (fast, restores the clipboard)</option>
+        <option value="type">Simulated typing</option>
+      </select>
+    </section>
+
+    <section>
+      <h2>System</h2>
+      <label class="check" for="launchAtLogin">
+        <input id="launchAtLogin" name="launchAtLogin" type="checkbox">
+        Start Dictum when I log in
+      </label>
+    </section>
+
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <p class="error" id="error"></p>
+  </form>
+  <script src="settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+{
+ "config-store": {
+  "exports": {
+   "createConfigStore": "CreateConfigStore"
+  }
+ },
+ "hotkey": {
+  "exports": {
+   "createHotkeyListener": "CreateHotkeyListener",
+   "parseAccelerator": "ParseAccelerator"
+  }
+ },
+ "audio-capture": {
+  "exports": {
+   "createRecorder": "CreateRecorder",
+   "encodeWav": "EncodeWav"
+  }
+ },
+ "vad": {
+  "exports": {
+   "trimSilence": "TrimSilence",
+   "isSilent": "IsSilent"
+  }
+ },
+ "model-picker": {
+  "exports": {
+   "createModelPicker": "CreateModelPicker"
+  }
+ },
+ "whisper-sidecar": {
+  "exports": {
+   "createWhisperSidecar": "CreateWhisperSidecar"
+  }
+ },
+ "postprocess": {
+  "exports": {
+   "postprocess": "Postprocess"
+  }
+ },
+ "text-injection": {
+  "exports": {
+   "createTextInjector": "CreateTextInjector",
+   "createNativeKeyboardDriver": "CreateNativeKeyboardDriver"
+  }
+ },
+ "tray-settings": {
+  "exports": {
+   "createTrayController": "CreateTrayController"
+  },
+  "extraPaths": [
+   "renderer"
+  ]
+ },
+ "first-run": {
+  "exports": {
+   "runFirstRun": "RunFirstRun",
+   "needsFirstRun": "NeedsFirstRun"
+  }
+ },
+ "app-controller": {
+  "exports": {
+   "createAppController": "CreateAppController"
+  }
+ },
+ "node-adapters": {
+  "exports": {
+   "createNodeProcessRunner": "CreateNodeProcessRunner",
+   "createNodeFs": "CreateNodeFs",
+   "createFetchDownloader": "CreateFetchDownloader"
+  }
+ },
+ "uiohook-keys": {
+  "exports": {
+   "keycodeToKey": "KeycodeToKey",
+   "createUiohookKeySource": "CreateUiohookKeySource"
+  }
+ },
+ "electron-shell": {
+  "contract": [
+   "src/contracts/electron-shell.md",
+   "src/contracts/common.ts",
+   "src/contracts/config-store.ts",
+   "src/contracts/hotkey.ts",
+   "src/contracts/audio-capture.ts",
+   "src/contracts/tray-settings.ts",
+   "src/contracts/first-run.ts",
+   "src/contracts/app-controller.ts",
+   "src/contracts/whisper-sidecar.ts",
+   "src/contracts/node-adapters.ts",
+   "src/contracts/uiohook-keys.ts"
+  ],
+  "paths": [
+   "src/shell",
+   "renderer",
+   "resources"
+  ],
+  "lint": [
+   "src/shell",
+   "renderer"
+  ],
+  "job": "Build the real Electron app shell exactly as described in src/contracts/electron-shell.md: main process, preload, renderer pages (settings, first-run, hidden mic window), icons, and both CLI modes (--smoke-report and --transcribe-file). The existing renderer/settings.html may be reused or improved.",
+  "imports": "The shell is the only part allowed to import the real implementations from src/modules/*/index.js. Do not modify src/modules/.",
+  "deps": "Allowed packages: electron and uiohook-napi (already installed), plus the Node standard library."
+ },
+ "ui-polish": {
+  "contract": [
+   "src/contracts/wave4.md",
+   "src/contracts/electron-shell.md",
+   "src/shell/preload.cts",
+   "src/contracts/first-run.ts",
+   "src/contracts/config-store.ts"
+  ],
+  "paths": [
+   "renderer/settings.html",
+   "renderer/settings.js",
+   "renderer/first-run.html",
+   "renderer/first-run.js",
+   "renderer/style.css"
+  ],
+  "lint": [
+   "renderer"
+  ],
+  "job": "Implement the ui-polish section of src/contracts/wave4.md: shared stylesheet, polished settings with a hotkey recorder, and a polished first-run wizard.",
+  "imports": "Renderer code talks to the app only through the preload APIs (window.dictum, window.dictumFirstRun).",
+  "deps": "No packages; plain HTML/CSS/JS."
+ },
+ "recording-overlay": {
+  "contract": [
+   "src/contracts/wave4.md",
+   "src/contracts/electron-shell.md",
+   "src/contracts/app-controller.ts",
+   "src/contracts/hotkey.ts",
+   "src/contracts/audio-capture.ts",
+   "src/contracts/tray-settings.ts"
+  ],
+  "paths": [
+   "src/shell",
+   "renderer/overlay.html",
+   "renderer/overlay.js",
+   "renderer/overlay.css"
+  ],
+  "lint": [
+   "src/shell",
+   "renderer"
+  ],
+  "job": "Implement the recording-overlay section of src/contracts/wave4.md (overlay window + --smoke-dictation). Also keep tests/electron-shell.test.ts passing: run it too.",
+  "imports": "The shell may import the real implementations from src/modules/*/index.js. Do not modify src/modules/.",
+  "deps": "Allowed packages: electron and uiohook-napi (already installed), plus the Node standard library."
+ },
+ "packaging": {
+  "contract": [
+   "src/contracts/wave4.md",
+   "src/shell/paths.ts",
+   "package.json"
+  ],
+  "paths": [
+   "scripts",
+   "electron-builder.yml",
+   "build"
+  ],
+  "lint": [
+   "scripts"
+  ],
+  "job": "Implement the packaging section of src/contracts/wave4.md: scripts/fetch-whisper.mjs, electron-builder.yml and build/icon.png (draw a simple, clean microphone/waveform icon programmatically, e.g. by writing a PNG with zlib from node).",
+  "imports": "-",
+  "deps": "electron-builder is installed; scripts use only the Node standard library."
+ },
+ "docs": {
+  "contract": [
+   "src/contracts/wave4.md",
+   "SPEC.md",
+   "harness/modules.json",
+   "harness/README.md",
+   "src/modules/postprocess/index.ts",
+   "src/shell/app.ts"
+  ],
+  "paths": [
+   "README.md",
+   "CONTRIBUTING.md",
+   "docs"
+  ],
+  "lint": [
+   "tests/docs.test.ts"
+  ],
+  "job": "Write the docs described in the docs section of src/contracts/wave4.md. Read the actual code before you describe it.",
+  "imports": "-",
+  "deps": "No packages."
+ },
+ "runtime-settings": {
+  "contract": [
+   "src/contracts/wave5.md",
+   "src/contracts/electron-shell.md",
+   "src/contracts/wave4.md",
+   "src/contracts/whisper-sidecar.ts",
+   "src/contracts/model-picker.ts",
+   "src/contracts/config-store.ts"
+  ],
+  "paths": [
+   "src/shell",
+   "renderer/settings.html",
+   "renderer/settings.js",
+   "renderer/style.css"
+  ],
+  "lint": [
+   "src/shell",
+   "renderer"
+  ],
+  "job": "Implement src/contracts/wave5.md (background model download with progress in settings, and launch at login). Existing Electron tests (tests/electron-shell, recording-overlay, ui-polish, e2e-dictation) must keep passing; they will be run at integration.",
+  "imports": "The shell may import the real implementations from src/modules/*/index.js. Do not modify src/modules/.",
+  "deps": "Allowed packages: electron and uiohook-napi (already installed), plus the Node standard library."
+ },
+ "system-checks": {
+  "contract": [
+   "src/contracts/system-checks.ts",
+   "src/contracts/wave5.md",
+   "src/contracts/electron-shell.md",
+   "src/contracts/first-run.ts",
+   "src/contracts/tray-settings.ts"
+  ],
+  "paths": [
+   "src/shell",
+   "renderer/settings.html",
+   "renderer/settings.js",
+   "renderer/first-run.html",
+   "renderer/first-run.js",
+   "renderer/style.css"
+  ],
+  "lint": [
+   "src/shell",
+   "renderer"
+  ],
+  "job": "Implement the 'Wave 6 contract: system-checks' section at the end of src/contracts/wave5.md, including src/shell/system-checks.ts exporting `systemChecks`. Existing Electron tests must keep passing; they run at integration.",
+  "imports": "The shell may import the real implementations from src/modules/*/index.js. Do not modify src/modules/. src/shell/system-checks.ts must not import electron.",
+  "deps": "Allowed packages: electron and uiohook-napi (already installed), plus the Node standard library."
+ }
+}

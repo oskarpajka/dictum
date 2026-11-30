@@ -1,0 +1,31 @@
+{
+  "name": "dictum",
+  "version": "0.0.1",
+  "description": "Push-to-talk, fully local speech-to-text for any app (whisper.cpp).",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "npm run build && electron ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "eslint": "^9.39.5",
+    "playwright-core": "^1.63.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.5"
+  },
+  "main": "dist/shell/main.js",
+  "author": "Common-Branch"
+}
