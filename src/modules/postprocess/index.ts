@@ -56,9 +56,19 @@ function replaceSpokenPunctuation(text: string, language: Language): string {
   return out;
 }
 
-/** Collapses space runs, fixes spacing around punctuation and newlines, trims the ends. */
+/** Strongest mark first: a run like ", , ." (whisper's own punctuation around a spoken command) keeps only the strongest. */
+const PUNCTUATION_STRENGTH = '?!.;:,';
+
+function mergePunctuationRuns(text: string): string {
+  return text.replace(/[,.!?;:](?:[ \t]*[,.!?;:])+/g, (run: string): string => {
+    for (const mark of PUNCTUATION_STRENGTH) if (run.includes(mark)) return mark;
+    return run;
+  });
+}
+
+/** Collapses space runs, merges punctuation runs, fixes spacing around punctuation and newlines, trims the ends. */
 function fixSpacing(text: string): string {
-  return text
+  return mergePunctuationRuns(text)
     .replace(/[ \t]+/g, ' ')
     .replace(/ +([,.!?;:])/g, '$1')
     .replace(/([,.!?;:])(?=\p{L})/gu, '$1 ')

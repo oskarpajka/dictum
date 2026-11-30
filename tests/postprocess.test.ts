@@ -49,6 +49,12 @@ describe('postprocess', () => {
     expect(postprocess('pi is 3.14 and 1,5 kg', { language: 'en', ...raw })).toBe('pi is 3.14 and 1,5 kg');
   });
 
+  it('merges whisper punctuation around spoken commands', () => {
+    expect(postprocess('Dzień dobry, przecinek, jak się masz, znak zapytania.', { language: 'pl', trailingSpace: false })).toBe('Dzień dobry, jak się masz?');
+    expect(postprocess('Hello, comma, world. Period.', { language: 'en', trailingSpace: false })).toBe('Hello, world.');
+    expect(postprocess('wait... what', { language: 'en', ...raw })).toBe('wait. what');
+  });
+
   it('capitalizes sentences with Unicode letters', () => {
     expect(postprocess('żółw idzie. ćma leci! łoś?', { language: 'pl', trailingSpace: false })).toBe('Żółw idzie. Ćma leci! Łoś?');
   });
