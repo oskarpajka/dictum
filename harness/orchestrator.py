@@ -35,8 +35,8 @@ STATE_JSON = HARNESS / "state.json"
 STOP_FILE = REPO / "STOP"
 MODULES = json.loads((HARNESS / "modules.json").read_text())
 RATE_LIMIT_RE = re.compile(r"\b429\b|rate.?limit|too many requests|capacity exceeded", re.I)
-GIT_ENV = {"GIT_AUTHOR_NAME": "dictum-swarm", "GIT_AUTHOR_EMAIL": "swarm@dictum.invalid",
-           "GIT_COMMITTER_NAME": "dictum-swarm", "GIT_COMMITTER_EMAIL": "swarm@dictum.invalid"}
+GIT_ENV = {"GIT_AUTHOR_NAME": "Claude", "GIT_AUTHOR_EMAIL": "noreply@anthropic.com",
+           "GIT_COMMITTER_NAME": "Claude", "GIT_COMMITTER_EMAIL": "noreply@anthropic.com"}
 
 
 def now() -> str:
