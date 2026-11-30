@@ -3,9 +3,9 @@ import { cpus, tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
 import type { Language, Platform } from '../contracts/common.js';
 import type { ConfigStore } from '../contracts/config-store.js';
-import type { AppController, ControllerDeps } from '../contracts/app-controller.js';
+import type { AppController } from '../contracts/app-controller.js';
 import type { Recorder } from '../contracts/audio-capture.js';
-import type { HotkeyListener } from '../contracts/hotkey.js';
+import type { KeyEventSource } from '../contracts/hotkey.js';
 import type { ModelPicker } from '../contracts/model-picker.js';
 import type { TrayController } from '../contracts/tray-settings.js';
 import type { WhisperSidecar } from '../contracts/whisper-sidecar.js';
@@ -25,8 +25,10 @@ import { isSilent, trimSilence } from '../modules/vad/index.js';
 import { createElectronAdapter } from './electron-adapter.js';
 import { createFirstRunUi } from './first-run-ui.js';
 import { createIpcRegistry } from './ipc-registry.js';
+import { createSyntheticKeySource, mergeKeySources, type SyntheticKeySource } from './key-source.js';
 import { errorText, warn } from './log.js';
 import { createMicSource } from './mic-source.js';
+import { createOverlay, type Overlay } from './overlay.js';
 import { iconPaths, preloadPath, rendererPage, resolveWhisperBin } from './paths.js';
 
 export interface AppContext {
@@ -35,24 +37,17 @@ export interface AppContext {
   tray: TrayController;
   controller: AppController;
   recorder: Recorder;
+  overlay: Overlay;
+  syntheticKeys: SyntheticKeySource;
   firstRunWindowOpened: boolean;
   settingsWindowCreated(): boolean;
 }
 
-function noopHotkey(): ControllerDeps['hotkey'] {
-  return {
-    onPress: (): (() => void) => () => {},
-    onRelease: (): (() => void) => () => {},
-    start: (): void => {},
-    stop: (): void => {},
-  };
-}
-
-/** Loads uiohook-napi; on failure returns null and the app continues without a global hotkey. */
-async function loadHotkey(accelerator: string): Promise<HotkeyListener | null> {
+/** Loads uiohook-napi; on failure returns null and the app continues without real key events. */
+async function loadUiohookSource(): Promise<KeyEventSource | null> {
   try {
     const { uIOhook } = await import('uiohook-napi');
-    return createHotkeyListener({ source: createUiohookKeySource(uIOhook), accelerator });
+    return createUiohookKeySource(uIOhook);
   } catch (error) {
     warn(`global hotkey unavailable (${errorText(error)}); continuing without it`);
     return null;
@@ -112,12 +107,22 @@ export async function bootApp(): Promise<AppContext> {
     },
   });
 
-  const hotkeyListener = await loadHotkey(config.get().hotkey);
-  const hotkey = hotkeyListener ?? noopHotkey();
+  // Real key events come from uiohook (when available); the synthetic source
+  // lets --smoke-dictation simulate the hotkey programmatically.
+  const uiohookSource = await loadUiohookSource();
+  const syntheticKeys = createSyntheticKeySource();
+  const sources =
+    uiohookSource === null ? [syntheticKeys.source] : [uiohookSource, syntheticKeys.source];
+  const hotkeyListener = createHotkeyListener({
+    source: mergeKeySources(sources),
+    accelerator: config.get().hotkey,
+  });
+
+  const overlay = createOverlay({ preloadPath: preloadPath(), pagePath: rendererPage('overlay.html') });
 
   let tray: TrayController | null = null;
   const controller = createAppController({
-    hotkey,
+    hotkey: hotkeyListener,
     recorder,
     trimSilence,
     isSilent,
@@ -139,8 +144,12 @@ export async function bootApp(): Promise<AppContext> {
     onTogglePause: () => controller.setPaused(controller.getState() !== 'paused'),
   });
 
+  recorder.onLevel((rms) => overlay.setLevel(rms));
+  controller.onEvent((event) => {
+    if (event.type === 'state') overlay.setState(event.state);
+  });
+
   config.onChange((next) => {
-    if (hotkeyListener === null) return;
     try {
       hotkeyListener.setHotkey(next.hotkey);
     } catch (error) {
@@ -186,6 +195,8 @@ export async function bootApp(): Promise<AppContext> {
     tray,
     controller,
     recorder,
+    overlay,
+    syntheticKeys,
     firstRunWindowOpened,
     settingsWindowCreated: adapter.settingsWindowCreated,
   };
