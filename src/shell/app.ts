@@ -71,6 +71,7 @@ async function transcribeWith(
   modelsDir: string,
   wav: Uint8Array,
   language: Language,
+  onSegment?: (text: string) => void,
 ): Promise<string> {
   const model = picker.get(config.get().modelId);
   const modelPath = join(modelsDir, model.fileName);
@@ -78,7 +79,7 @@ async function transcribeWith(
   if (!(await fs.exists(modelPath))) {
     throw new Error(`Model ${model.id} is not downloaded yet`);
   }
-  return sidecar.transcribe(wav, { modelPath, language });
+  return sidecar.transcribe(wav, { modelPath, language, onSegment });
 }
 
 export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppContext> {
@@ -149,7 +150,9 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
     trimSilence,
     isSilent,
     encodeWav,
-    transcribe: (wav, language) => transcribeWith(sidecar, picker, config, nodeFs, modelsDir, wav, language),
+    // Segments stream into the pill while whisper works (shown only, never logged or stored).
+    transcribe: (wav, language) =>
+      transcribeWith(sidecar, picker, config, nodeFs, modelsDir, wav, language, (segment) => overlay.appendText(segment)),
     postprocess: (text, language) => postprocess(text, { language }),
     inject,
     getConfig: () => config.get(),
