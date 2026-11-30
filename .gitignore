@@ -1,0 +1,9 @@
+node_modules
+dist/
+out/
+harness/runs/
+harness/spend.csv
+harness/*.log
+STOP
+harness/state.json
+harness/orchestrator.log
