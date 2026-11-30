@@ -92,6 +92,56 @@ hotkey.addEventListener('keydown', (event) => {
   save({ hotkey: hotkey.value });
 });
 
+// --- Model download status -------------------------------------------------
+
+const modelStatus = el('modelStatus');
+const modelProgress = el('modelProgress');
+const modelError = el('modelError');
+let downloading = null; // { received, total } for the selected model while it downloads
+
+function renderModelStatus(state) {
+  if (state === 'downloading') {
+    const pct = downloading !== null && downloading.total > 0
+      ? Math.floor((downloading.received / downloading.total) * 100)
+      : null;
+    modelStatus.textContent = pct === null ? 'Downloading\u2026' : `Downloading\u2026 ${pct}%`;
+    if (pct !== null) modelProgress.value = pct;
+    modelProgress.hidden = false;
+    return;
+  }
+  modelProgress.hidden = true;
+  modelStatus.textContent = state === 'downloaded' ? 'Downloaded' : 'Not downloaded';
+}
+
+async function refreshModelStatus() {
+  const status = await api.modelStatus();
+  for (const option of el('model').options) {
+    option.textContent = status[option.value] === 'downloaded'
+      ? `${option.dataset.label} \u2713`
+      : option.dataset.label;
+  }
+  downloading = null;
+  renderModelStatus(status[el('model').value] ?? 'missing');
+}
+
+api.onModelProgress((progress) => {
+  if (progress.modelId !== el('model').value) return;
+  modelError.textContent = progress.error ?? '';
+  if (progress.done) {
+    downloading = null;
+    void refreshModelStatus();
+    return;
+  }
+  downloading = { received: progress.received, total: progress.total };
+  renderModelStatus('downloading');
+});
+
+el('model').addEventListener('change', () => {
+  modelError.textContent = '';
+  downloading = null;
+  void refreshModelStatus();
+});
+
 // --- Load ------------------------------------------------------------------
 
 async function main() {
@@ -100,12 +150,14 @@ async function main() {
   for (const model of models) {
     const option = document.createElement('option');
     option.value = model.id;
-    option.textContent = `${model.id} (${Math.round(model.sizeBytes / 1e6)} MB)`;
+    option.dataset.label = `${model.id} (${Math.round(model.sizeBytes / 1e6)} MB)`;
+    option.textContent = option.dataset.label;
     modelSelect.appendChild(option);
   }
   writeForm(config);
   modelSelect.value = config.modelId;
   el('settings').addEventListener('change', () => save(readForm()));
+  await refreshModelStatus();
 }
 
 void main();

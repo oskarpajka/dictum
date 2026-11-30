@@ -2,10 +2,24 @@
 const { contextBridge, ipcRenderer } = require('electron') as typeof import('electron');
 
 // Settings window API (renderer/settings.js).
+interface ModelProgress {
+  modelId: string;
+  received: number;
+  total: number;
+  done: boolean;
+  error?: string;
+}
+
 contextBridge.exposeInMainWorld('dictum', {
   getSettings: (): Promise<unknown> => ipcRenderer.invoke('settings:get'),
   updateSettings: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('settings:update', patch),
   listModels: (): Promise<unknown> => ipcRenderer.invoke('models:list'),
+  modelStatus: (): Promise<unknown> => ipcRenderer.invoke('models:status'),
+  onModelProgress: (callback: (progress: ModelProgress) => void): void => {
+    ipcRenderer.on('models:progress', (_event, progress: ModelProgress) => {
+      callback(progress);
+    });
+  },
 });
 
 // First-run wizard (renderer/first-run.js). Steps come from the main process,
