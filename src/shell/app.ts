@@ -66,7 +66,7 @@ async function transcribeWith(
   return sidecar.transcribe(wav, { modelPath, language });
 }
 
-export async function bootApp(): Promise<AppContext> {
+export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppContext> {
   const userData = app.getPath('userData');
   const nodeFs = createNodeFs();
 
@@ -87,7 +87,7 @@ export async function bootApp(): Promise<AppContext> {
   const picker = createModelPicker();
   const runner = createNodeProcessRunner();
   const sidecar = createWhisperSidecar({
-    binaryPath: resolveWhisperBin(),
+    binaryPath: resolveWhisperBin(opts.whisperBin),
     modelsDir: join(userData, 'models'),
     tempDir: tmpdir(),
     runner,
@@ -145,8 +145,15 @@ export async function bootApp(): Promise<AppContext> {
   });
 
   recorder.onLevel((rms) => overlay.setLevel(rms));
+  const debug = process.env.DICTUM_DEBUG === '1';
   controller.onEvent((event) => {
     if (event.type === 'state') overlay.setState(event.state);
+    // Errors are always reported; DICTUM_DEBUG=1 adds the flow. Transcribed text itself is never logged.
+    if (event.type === 'error') warn(`dictation failed (${errorText(event.error)})`);
+    else if (!debug) return;
+    else if (event.type === 'transcribed') warn(`transcribed ${event.text.length} chars`);
+    else if (event.type === 'discarded') warn(`discarded (${event.reason})`);
+    else warn(`state ${event.state}`);
   });
 
   config.onChange((next) => {

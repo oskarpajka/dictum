@@ -29,7 +29,7 @@ if (!app.requestSingleInstanceLock()) {
     /* Dictum keeps running in the tray. */
   });
   void app.whenReady().then(async () => {
-    const ctx = await bootApp();
+    const ctx = await bootApp({ whisperBin: flags.whisperBin });
     if (flags.smokeReport !== undefined) await runSmokeReport(ctx, flags);
   }, fail);
 }

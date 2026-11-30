@@ -26,13 +26,14 @@ export function iconPaths(): Record<AppState, string> {
 }
 
 /**
- * whisper-cli binary: --whisper-bin flag, else DICTUM_WHISPER_BIN, else bundled
- * next to the app resources.
+ * whisper-cli binary: --whisper-bin flag, else DICTUM_WHISPER_BIN, else bundled next to the app resources
+ * (packaged) or in <repo>/resources/bin (development, filled by scripts/fetch-whisper.mjs).
  */
 export function resolveWhisperBin(flag?: string): string {
   if (flag !== undefined && flag.length > 0) return flag;
   const env = process.env.DICTUM_WHISPER_BIN;
   if (env !== undefined && env.length > 0) return env;
   const name = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
-  return join(process.resourcesPath, 'bin', name);
+  const root = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources');
+  return join(root, 'bin', name);
 }
