@@ -38,7 +38,8 @@ const MODIFIERS: ReadonlySet<string> = new Set(['Ctrl', 'Shift', 'Alt', 'Meta'])
  */
 export const createUiohookKeySource: CreateUiohookKeySource = (hook: UiohookLike) => {
   const listeners = new Set<(event: KeyEvent) => void>();
-  const heldModifiers = new Map<string, number>();
+  // Physically held keycodes per modifier (left/right variants). A Set, not a counter: OS auto-repeat sends extra keydowns.
+  const heldModifiers = new Map<string, Set<number>>();
 
   const emit = (event: KeyEvent): void => {
     for (const listener of listeners) listener(event);
@@ -48,7 +49,9 @@ export const createUiohookKeySource: CreateUiohookKeySource = (hook: UiohookLike
     const key = keycodeToKey(e.keycode);
     if (key === null) return;
     if (MODIFIERS.has(key)) {
-      heldModifiers.set(key, (heldModifiers.get(key) ?? 0) + 1);
+      const held = heldModifiers.get(key) ?? new Set<number>();
+      held.add(e.keycode);
+      heldModifiers.set(key, held);
     }
     emit({ key, type: 'down' });
   };
@@ -57,11 +60,9 @@ export const createUiohookKeySource: CreateUiohookKeySource = (hook: UiohookLike
     const key = keycodeToKey(e.keycode);
     if (key === null) return;
     if (MODIFIERS.has(key)) {
-      const stillHeld = (heldModifiers.get(key) ?? 0) - 1;
-      if (stillHeld > 0) {
-        heldModifiers.set(key, stillHeld);
-        return;
-      }
+      const held = heldModifiers.get(key);
+      held?.delete(e.keycode);
+      if (held !== undefined && held.size > 0) return;
       heldModifiers.delete(key);
     }
     emit({ key, type: 'up' });

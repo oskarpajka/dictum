@@ -13,9 +13,14 @@ function autostartEntry(): string {
   return join(configHome, 'autostart', 'dictum.desktop');
 }
 
-/** process.execPath alone when packaged; plus the app path when running unpackaged. */
+/**
+ * Packaged: the executable (inside an AppImage, $APPIMAGE: process.execPath is a temporary mount that is gone
+ * after reboot). Unpackaged: Electron plus the app path. Each argument is quoted for the desktop entry.
+ */
 function execLine(): string {
-  return app.isPackaged ? process.execPath : `${process.execPath} ${app.getAppPath()}`;
+  const quote = (arg: string): string => `"${arg.replace(/(["`$\\])/g, '\\$1')}"`;
+  if (!app.isPackaged) return `${quote(process.execPath)} ${quote(app.getAppPath())}`;
+  return quote(process.env.APPIMAGE ?? process.execPath);
 }
 
 function desktopEntry(): string {

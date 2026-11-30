@@ -60,4 +60,12 @@ describe('uiohook key source', () => {
     f.up(3613);
     expect(ev.at(-1)).toEqual({ key: 'Ctrl', type: 'up' });
   });
+
+  it('releases a modifier after OS auto-repeat keydowns', () => {
+    const f = fakeHook();
+    const ev: KeyEvent[] = [];
+    createUiohookKeySource(f.hook).subscribe((e) => ev.push(e));
+    f.down(29); f.down(29); f.down(29); f.up(29);
+    expect(ev.at(-1)).toEqual({ key: 'Ctrl', type: 'up' });
+  });
 });

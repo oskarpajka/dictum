@@ -65,6 +65,8 @@ export function createOverlay(opts: OverlayOptions): Overlay {
       show: false,
       webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false },
     });
+    // macOS: follow the user across Spaces and over full-screen apps, or the pill stays on the Space it was created on.
+    if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     pageReady = false;
     void win.loadFile(pagePath).then(
       () => {

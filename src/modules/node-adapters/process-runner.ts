@@ -11,7 +11,8 @@ export const createNodeProcessRunner: CreateNodeProcessRunner = () => ({
         return;
       }
 
-      const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+      // windowsHide: a GUI app spawning console tools (whisper-cli.exe, powershell) would flash a console window per call.
+      const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
       let stdout = '';
       let stderr = '';
       let partialLine = '';
