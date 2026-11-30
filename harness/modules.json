@@ -208,5 +208,29 @@
   "job": "Implement src/contracts/wave5.md (background model download with progress in settings, and launch at login). Existing Electron tests (tests/electron-shell, recording-overlay, ui-polish, e2e-dictation) must keep passing; they will be run at integration.",
   "imports": "The shell may import the real implementations from src/modules/*/index.js. Do not modify src/modules/.",
   "deps": "Allowed packages: electron and uiohook-napi (already installed), plus the Node standard library."
+ },
+ "system-checks": {
+  "contract": [
+   "src/contracts/system-checks.ts",
+   "src/contracts/wave5.md",
+   "src/contracts/electron-shell.md",
+   "src/contracts/first-run.ts",
+   "src/contracts/tray-settings.ts"
+  ],
+  "paths": [
+   "src/shell",
+   "renderer/settings.html",
+   "renderer/settings.js",
+   "renderer/first-run.html",
+   "renderer/first-run.js",
+   "renderer/style.css"
+  ],
+  "lint": [
+   "src/shell",
+   "renderer"
+  ],
+  "job": "Implement the 'Wave 6 contract: system-checks' section at the end of src/contracts/wave5.md, including src/shell/system-checks.ts exporting `systemChecks`. Existing Electron tests must keep passing; they run at integration.",
+  "imports": "The shell may import the real implementations from src/modules/*/index.js. Do not modify src/modules/. src/shell/system-checks.ts must not import electron.",
+  "deps": "Allowed packages: electron and uiohook-napi (already installed), plus the Node standard library."
  }
 }
