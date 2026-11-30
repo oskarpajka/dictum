@@ -280,7 +280,7 @@ def run_checks(wt: Path, module: str | None, out: Path) -> dict:
     steps = [
         ("typecheck", ["npx", "tsc", "--noEmit"]),
         ("lint", ["npx", "eslint", *(module_lint(module) if module else ["."])]),
-        ("test", ["npx", "vitest", "run", f"tests/{module}.test.ts" if module else "tests",
+        ("test", ["npx", "vitest", "run", *(module_tests(module) if module else ["tests"]),
                   "--reporter=json", f"--outputFile={out / 'vitest.json'}"]),
     ]
     text = []
@@ -436,6 +436,10 @@ def module_contracts(module: str) -> list[str]:
     return MODULES[module].get("contract", [f"src/contracts/{module}.ts", "src/contracts/common.ts"])
 
 
+def module_tests(module: str) -> list[str]:
+    return [f"tests/{module}.test.ts", *(f"tests/{t}" for t in MODULES[module].get("keepTests", []))]
+
+
 def module_lint(module: str) -> list[str]:
     return MODULES[module].get("lint", [f"src/modules/{module}"])
 
@@ -462,7 +466,7 @@ Part: `{module}`
 Read these files first (plus anything they import):
 - SPEC.md
 {contracts}
-- tests/{module}.test.ts  (this defines "done"; where the contract docs and the tests disagree, the tests win)
+- {', '.join(module_tests(module))}  (these define "done"; where the contract docs and the tests disagree, the tests win)
 
 Your job: {job}
 Hard rules:
@@ -474,7 +478,7 @@ Hard rules:
 Iterate until all three commands pass, then stop:
   npx tsc --noEmit
   npx eslint {lint}
-  npx vitest run tests/{module}.test.ts
+  npx vitest run {' '.join(module_tests(module))}
 
 Write simple, readable code: a reviewer picks the most readable and simplest passing implementation among several.
 """
@@ -489,8 +493,9 @@ def build_candidate(a, ctl, ledger, state, module: str, i: int) -> dict:
     try:
         ctl.check()
         make_worktree(wt, branch, a.base)
-        for t in (wt / "tests").glob("*.test.ts"):  # isolation: the agent sees only its own tests
-            if t.name != f"{module}.test.ts":
+        keep = {f"{module}.test.ts", *MODULES[module].get("keepTests", [])}
+        for t in (wt / "tests").glob("*.test.ts"):  # isolation: the agent sees only its own tests (plus keepTests)
+            if t.name not in keep:
                 t.unlink()
         shutil.rmtree(wt / "harness", ignore_errors=True)
         exp = run_vibe(a, ctl, ledger, wt, build_prompt(module), out, "build", module, "builder", str(i))
