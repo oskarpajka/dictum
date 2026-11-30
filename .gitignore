@@ -10,3 +10,5 @@ harness/orchestrator.log
 shots/
 __pycache__/
 shots/
+release/
+resources/bin/
