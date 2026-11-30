@@ -654,7 +654,7 @@ def main() -> None:
     ap.add_argument("--integ-n", type=int, default=5, help="integration fixer agents")
     ap.add_argument("--reviewers", type=int, default=2)
     ap.add_argument("--concurrency", type=int, default=10, help="parallel agents (max 40)")
-    ap.add_argument("--budget-eur", type=float, default=185.0)
+    ap.add_argument("--budget-eur", type=float, default=92.5)
     ap.add_argument("--model", default="zai-glm-5-3")
     ap.add_argument("--review-model", default="zai-glm-5-3")
     # EUR per million tokens. Defaults = published USD prices for GLM 5.3 on Mistral, read as EUR (conservative).

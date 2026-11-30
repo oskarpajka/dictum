@@ -140,7 +140,8 @@ async function fetchWindowsZip(out) {
   const zip = join(mkdtempSync(join(tmpdir(), 'dictum-whisper-')), 'whisper-bin-x64.zip');
   process.stderr.write(`downloading ${WIN_ZIP_URL}\n`);
   await download(WIN_ZIP_URL, zip);
-  unzipEntries(zip, out, (name) => name === 'whisper-cli.exe' || name.toLowerCase().endsWith('.dll'));
+  // Release zips nest everything under Release/, so match on the file name.
+  unzipEntries(zip, out, (name) => basename(name) === 'whisper-cli.exe' || name.toLowerCase().endsWith('.dll'));
 }
 
 /** darwin/linux: shallow-clone the pinned tag, build with cmake, copy the binary. */

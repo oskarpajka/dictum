@@ -4,7 +4,7 @@
 # test run: one module, 2 agents
 python3 harness/orchestrator.py --phase build --modules vad --n 2 --concurrency 2
 # full run (build 11 modules x 8 agents, review, then integrate with 5 fixers)
-nohup python3 harness/orchestrator.py --n 8 --concurrency 10 --budget-eur 185 > harness/orchestrator.log 2>&1 &
+nohup python3 harness/orchestrator.py --n 8 --concurrency 10 --budget-eur 92.5 > harness/orchestrator.log 2>&1 &
 python3 harness/status.py          # progress
 touch STOP                         # kill switch: terminates all agents cleanly
 ```
