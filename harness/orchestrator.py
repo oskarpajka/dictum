@@ -78,10 +78,21 @@ class Ledger:
             free = self.a.budget_eur - self.spent - sum(self.reserved.values())
             if free < self.a.min_call_eur:
                 return 0 if self.reserved else None
-            # Cap tokens so the call fits in what is free even if every token were billed at the input price.
-            cap = int(min(self.a.agent_max_tokens, free / self.a.price_in * 1e6))
-            self.reserved[key] = cap * self.a.price_in / 1e6
+            # Reserve at a blended price: observed EUR/token (most input is cached) with a 3x safety margin,
+            # never below the cached price. The budget check after each call still hard-stops at the limit.
+            rate = max(self.a.price_cached, 3 * self.blended()) / 1e6
+            cap = int(min(self.a.agent_max_tokens, free / rate))
+            self.reserved[key] = cap * rate
             return cap
+
+    def blended(self) -> float:
+        """Observed EUR per million tokens (falls back to the input price until there is history)."""
+        if not SPEND_CSV.exists():
+            return self.a.price_in
+        with SPEND_CSV.open() as f:
+            rows = list(csv.DictReader(f))
+        tok = sum(int(r["input_tokens"]) + int(r["output_tokens"]) for r in rows)
+        return sum(float(r["eur"]) for r in rows) / tok * 1e6 if tok > 1_000_000 else self.a.price_in
 
     def acquire(self, key: str, ctl: "Control") -> int:
         while True:
