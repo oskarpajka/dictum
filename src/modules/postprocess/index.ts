@@ -11,28 +11,44 @@ const HALLUCINATIONS: ReadonlySet<string> = new Set([
   'napisy stworzone przez społeczność amara.org',
 ]);
 
-/** Spoken punctuation commands, longest phrase first. [phrase, replacement] */
-const EN_PUNCTUATION: ReadonlyArray<readonly [string, string]> = [
-  ['question mark', '?'],
+/** Spoken commands, longest phrase first. [phrase, replacement] */
+const EN_COMMANDS: ReadonlyArray<readonly [string, string]> = [
+  ['new paragraph', '\n\n'],
   ['exclamation mark', '!'],
+  ['question mark', '?'],
+  ['close bracket', ')'],
+  ['open bracket', '('],
+  ['close quote', '"'],
+  ['open quote', '"'],
   ['full stop', '.'],
   ['new line', '\n'],
+  ['semicolon', ';'],
   ['period', '.'],
   ['comma', ','],
+  ['colon', ':'],
+  ['dash', ' – '],
 ];
 
-const PL_PUNCTUATION: ReadonlyArray<readonly [string, string]> = [
+const PL_COMMANDS: ReadonlyArray<readonly [string, string]> = [
+  ['zamknij cudzysłów', '”'],
+  ['otwórz cudzysłów', '„'],
+  ['nowy akapit', '\n\n'],
   ['znak zapytania', '?'],
+  ['zamknij nawias', ')'],
+  ['otwórz nawias', '('],
   ['nowa linia', '\n'],
+  ['dwukropek', ':'],
   ['wykrzyknik', '!'],
-  ['kropka', '.'],
+  ['myślnik', ' – '],
   ['przecinek', ','],
+  ['średnik', ';'],
+  ['kropka', '.'],
 ];
 
-const SPOKEN_PUNCTUATION: Record<Language, ReadonlyArray<readonly [string, string]>> = {
-  en: EN_PUNCTUATION,
-  pl: PL_PUNCTUATION,
-  auto: [...EN_PUNCTUATION, ...PL_PUNCTUATION],
+const SPOKEN_COMMANDS: Record<Language, ReadonlyArray<readonly [string, string]>> = {
+  en: EN_COMMANDS,
+  pl: PL_COMMANDS,
+  auto: [...EN_COMMANDS, ...PL_COMMANDS],
 };
 
 /** Removes whisper artifact tags such as [BLANK_AUDIO], (music), [Muzyka]. */
@@ -46,12 +62,16 @@ function isHallucination(text: string): boolean {
   return bare !== '' && HALLUCINATIONS.has(bare);
 }
 
-/** Replaces whole spoken punctuation words ("comma", "kropka", "question mark", ...) with their marks. */
-function replaceSpokenPunctuation(text: string, language: Language): string {
+/**
+ * Replaces whole spoken commands ("comma", "kropka", "open quote", "myślnik", ...) with their marks.
+ * Boundaries are Unicode-aware: \b is ASCII-only and would not match phrases such as "średnik",
+ * while lookarounds still keep "colonel", "dashboard", "średnikiem" and "nawiasami" intact.
+ */
+function replaceSpokenCommands(text: string, language: Language): string {
   let out = text;
-  for (const [phrase, mark] of SPOKEN_PUNCTUATION[language]) {
+  for (const [phrase, mark] of SPOKEN_COMMANDS[language]) {
     const words = phrase.split(' ').join('\\s+');
-    out = out.replace(new RegExp(`\\b${words}\\b`, 'gi'), mark);
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`, 'giu'), mark);
   }
   return out;
 }
@@ -66,12 +86,25 @@ function mergePunctuationRuns(text: string): string {
   });
 }
 
-/** Collapses space runs, merges punctuation runs, fixes spacing around punctuation and newlines, trims the ends. */
+/** Straight quotes are both openers and closers, so pairs are matched up and their content hugged. */
+function hugStraightQuotes(text: string): string {
+  return text.replace(/"([^"]*)"/g, (_match: string, inner: string): string => `"${inner.trim()}"`);
+}
+
+/**
+ * Collapses space runs, merges punctuation runs, fixes spacing around punctuation, quotes,
+ * brackets and newlines, trims the ends.
+ */
 function fixSpacing(text: string): string {
-  return mergePunctuationRuns(text)
+  const spaced = mergePunctuationRuns(text)
+    .replace(/(\n+)[.!?]+/g, '$1') // a spoken break already ends the sentence; whisper's mark is redundant
     .replace(/[ \t]+/g, ' ')
     .replace(/ +([,.!?;:])/g, '$1')
-    .replace(/([,.!?;:])(?=\p{L})/gu, '$1 ')
+    .replace(/([,.!?;:])(?=\p{L})/gu, '$1 ');
+
+  return hugStraightQuotes(spaced)
+    .replace(/([„(]) +/g, '$1') // opening Polish quotes and brackets hug their content
+    .replace(/ +([”)])/g, '$1') // ... and so do the closing ones
     .replace(/ *\n */g, '\n')
     .trim();
 }
@@ -91,7 +124,7 @@ export const postprocess: Postprocess = (text, opts: PostprocessOptions): string
   const cleaned = removeArtifacts(text);
   if (isHallucination(cleaned)) return '';
 
-  let out = fixSpacing(replaceSpokenPunctuation(cleaned, opts.language));
+  let out = fixSpacing(replaceSpokenCommands(cleaned, opts.language));
   if (capitalize) out = capitalizeSentences(out);
   return out === '' ? '' : trailingSpace ? `${out} ` : out;
 };
