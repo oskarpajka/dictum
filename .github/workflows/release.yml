@@ -41,7 +41,12 @@ jobs:
       - name: Build installers
         # Signing is optional: with these secrets set, electron-builder signs (and notarizes on macOS);
         # without them it builds unsigned installers instead of failing.
-        run: npx electron-builder ${{ matrix.targets }} --config electron-builder.yml --publish never
+        run: |
+          # Unset secrets that are not configured: electron-builder reads an empty CSC_LINK as a path to the cwd.
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          npx electron-builder ${{ matrix.targets }} --config electron-builder.yml --publish never
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
