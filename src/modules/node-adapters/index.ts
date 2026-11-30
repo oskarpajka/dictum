@@ -1,12 +1,5 @@
-// STUB: replace with the real implementation. Contract: src/contracts/node-adapters.ts
-import type { CreateNodeProcessRunner, CreateNodeFs, CreateFetchDownloader } from '../../contracts/node-adapters.js';
-
-export const createNodeProcessRunner: CreateNodeProcessRunner = () => {
-  throw new Error('not implemented: node-adapters.createNodeProcessRunner');
-};
-export const createNodeFs: CreateNodeFs = () => {
-  throw new Error('not implemented: node-adapters.createNodeFs');
-};
-export const createFetchDownloader: CreateFetchDownloader = () => {
-  throw new Error('not implemented: node-adapters.createFetchDownloader');
-};
+// Node adapters: child_process, fs/promises and fetch implementations of the
+// shared adapter contracts. See src/contracts/node-adapters.ts.
+export { createNodeProcessRunner } from './process-runner.js';
+export { createNodeFs } from './node-fs.js';
+export { createFetchDownloader } from './downloader.js';
