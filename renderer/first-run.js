@@ -69,14 +69,47 @@ function cancelContinue(continueLabel, onContinue) {
 }
 
 function renderWelcome() {
+  const problems = document.createElement('div');
   const frag = document.createDocumentFragment();
   frag.append(
     heading('Welcome to Dictum'),
     p('Push-to-talk dictation for any app: hold a hotkey, speak, release.'),
     p('Dictum runs fully offline. Audio never leaves this machine; transcription runs locally through whisper.cpp.'),
+    problems,
     cancelContinue('Get started', onGetStarted),
   );
+  void loadSystemChecks(problems);
   return frag;
+}
+
+// --- System checks (shown on the welcome step) -------------------------------
+
+function systemCheckAlert(check) {
+  const alert = document.createElement('div');
+  alert.className = 'alert';
+  const message = document.createElement('p');
+  message.textContent = check.message;
+  alert.appendChild(message);
+  if (check.action) {
+    const button = document.createElement('button');
+    button.textContent = check.action.label;
+    button.addEventListener('click', () => {
+      void window.dictum.openSystemSettings(check.action.url);
+    });
+    alert.appendChild(button);
+  }
+  return alert;
+}
+
+async function loadSystemChecks(container) {
+  let checks = [];
+  try {
+    checks = await window.dictum.systemChecks();
+  } catch {
+    return; // cannot gather facts: show the welcome step without them
+  }
+  if (currentKind !== 'welcome' || checks.length === 0) return;
+  container.replaceChildren(...checks.map(systemCheckAlert));
 }
 
 function renderMicrophone(step) {

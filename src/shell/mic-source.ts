@@ -96,7 +96,7 @@ export function createMicSource(opts: MicSourceOptions): MicBundle {
     },
   };
 
-  async function probe(): Promise<MicStatus> {
+  async function rawProbe(): Promise<MicStatus> {
     const window = await ensureWindow();
     const status = new Promise<MicStatus>((resolve) => {
       const timer = setTimeout(() => {
@@ -111,6 +111,17 @@ export function createMicSource(opts: MicSourceOptions): MicBundle {
     });
     window.webContents.send('mic:probe');
     return status;
+  }
+
+  // Boot, first-run and the system checks can all probe at once, but the
+  // 'mic:result' slot holds a single waiter, so probes run one at a time.
+  let probing: Promise<MicStatus> | null = null;
+
+  function probe(): Promise<MicStatus> {
+    probing ??= rawProbe().finally(() => {
+      probing = null;
+    });
+    return probing;
   }
 
   return { mic, probe };
