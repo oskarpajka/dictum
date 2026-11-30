@@ -23,7 +23,13 @@ export function createFirstRunUi(opts: FirstRunWindowOptions): FirstRunUI {
     autoHideMenuBar: true,
     webPreferences: { preload: preloadPath, contextIsolation: true, nodeIntegration: false },
   });
-  void win.loadFile(pagePath);
+  // Steps sent before the page has loaded are dropped by Electron, so every send waits for the load.
+  const loaded = win.loadFile(pagePath);
+  const send = (step: FirstRunStep): void => {
+    void loaded.then(() => {
+      if (!win.isDestroyed()) win.webContents.send('firstrun:step', step);
+    });
+  };
 
   registry.register('firstrun:answer');
   ipcMain.handle('firstrun:answer', (_event, answer: FirstRunAnswer) => {
@@ -39,11 +45,11 @@ export function createFirstRunUi(opts: FirstRunWindowOptions): FirstRunUI {
     prompt(step: FirstRunStep): Promise<FirstRunAnswer> {
       return new Promise((resolve) => {
         pending = resolve;
-        win.webContents.send('firstrun:step', step);
+        send(step);
       });
     },
     show(step: FirstRunStep): void {
-      win.webContents.send('firstrun:step', step);
+      send(step);
     },
   };
 }
