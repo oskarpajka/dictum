@@ -79,7 +79,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           node --input-type=module -e "import { ELEVATION_SCRIPT } from './dist/modules/elevation/index.js'; process.stdout.write(ELEVATION_SCRIPT)" > elevation.ps1
-          out=$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File elevation.ps1)
+          out=$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File elevation.ps1 | tr -d "\r")
           echo "elevation check: $out"
           [[ "$out" =~ ^(ok|unknown)$ ]]
       - name: Transcribe with the dev app
