@@ -185,5 +185,28 @@
   "job": "Write the docs described in the docs section of src/contracts/wave4.md. Read the actual code before you describe it.",
   "imports": "-",
   "deps": "No packages."
+ },
+ "runtime-settings": {
+  "contract": [
+   "src/contracts/wave5.md",
+   "src/contracts/electron-shell.md",
+   "src/contracts/wave4.md",
+   "src/contracts/whisper-sidecar.ts",
+   "src/contracts/model-picker.ts",
+   "src/contracts/config-store.ts"
+  ],
+  "paths": [
+   "src/shell",
+   "renderer/settings.html",
+   "renderer/settings.js",
+   "renderer/style.css"
+  ],
+  "lint": [
+   "src/shell",
+   "renderer"
+  ],
+  "job": "Implement src/contracts/wave5.md (background model download with progress in settings, and launch at login). Existing Electron tests (tests/electron-shell, recording-overlay, ui-polish, e2e-dictation) must keep passing; they will be run at integration.",
+  "imports": "The shell may import the real implementations from src/modules/*/index.js. Do not modify src/modules/.",
+  "deps": "Allowed packages: electron and uiohook-napi (already installed), plus the Node standard library."
  }
 }
