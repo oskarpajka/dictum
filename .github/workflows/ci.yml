@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint .
+      # Unit + integration tests run everywhere; the Electron smoke test needs Xvfb (Linux job below).
+      - run: npx vitest run --exclude tests/electron-shell.test.ts
+
+  electron-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libxtst6 cmake g++
+      - run: npm ci
+      - name: Build whisper.cpp and fetch the base model
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp "$RUNNER_TEMP/whisper"
+          cmake -S "$RUNNER_TEMP/whisper" -B "$RUNNER_TEMP/whisper/build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/whisper/build" -j4 --target whisper-cli
+          curl -sL -o "$RUNNER_TEMP/ggml-base.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+      - run: npx vitest run tests/electron-shell.test.ts
+        env:
+          DICTUM_WHISPER_BIN: ${{ runner.temp }}/whisper/build/bin/whisper-cli
+          DICTUM_MODEL: ${{ runner.temp }}/ggml-base.bin
