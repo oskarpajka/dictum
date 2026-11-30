@@ -1,0 +1,32 @@
+# electron-builder configuration for Dictum.
+# The whisper-cli sidecar is fetched into resources/bin by scripts/fetch-whisper.mjs
+# and shipped as an extraResource at <resourcesPath>/bin (see src/shell/paths.ts).
+appId: org.commonbranch.dictum
+productName: Dictum
+executableName: dictum
+npmRebuild: false # uiohook-napi ships N-API prebuilds; a rebuild would corrupt node_modules
+directories:
+  output: release
+files:
+  - dist/**
+  - renderer/**
+  - resources/icons/**
+  - package.json
+extraResources:
+  - from: resources/bin
+    to: bin
+win:
+  target: nsis
+mac:
+  target: dmg
+  category: public.app-category.productivity
+  extendInfo:
+    NSMicrophoneUsageDescription: Dictum records your microphone to transcribe speech locally.
+    # Dictum also needs Accessibility (System Settings > Privacy & Security > Accessibility)
+    # for the global push-to-talk hotkey and for typing into other apps; there is no plist
+    # key for it, so the first-run wizard asks the user to enable it.
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Utility
