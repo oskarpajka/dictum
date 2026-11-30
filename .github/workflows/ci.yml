@@ -21,7 +21,8 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx eslint .
       # Unit + integration tests run everywhere; the Electron smoke test needs Xvfb (Linux job below).
-      - run: npx vitest run --exclude tests/electron-shell.test.ts --exclude tests/ui-polish.test.ts --exclude tests/recording-overlay.test.ts --exclude tests/packaging.test.ts --exclude tests/e2e-dictation.test.ts --exclude tests/runtime-settings.test.ts --exclude tests/system-checks.test.ts
+      # Unit + integration tests; the Electron/e2e tests need Xvfb and run in the Linux job below.
+      - run: npm run test:unit
 
   electron-e2e:
     runs-on: ubuntu-latest
