@@ -2,7 +2,7 @@
 """Dictum swarm orchestrator: Mistral Vibe agents build modules in parallel worktrees.
 
 Phase "build":     per module, N agents implement it on swarm/<module>/<i>; the harness runs typecheck, lint and tests;
-                   2 reviewer calls score passing candidates; the winner goes to candidate/<module>.
+                   2 reviewer agents score passing candidates; the winner goes to candidate/<module>.
 Phase "integrate": the integration branch merges every candidate/*; if the full suite fails, N agents try to fix it;
                    the smallest passing fix wins (integration). The pre-fix merge stays at integration-merged.
 
@@ -23,8 +23,6 @@ import signal
 import subprocess
 import threading
 import time
-import urllib.error
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,7 +34,6 @@ SPEND_CSV = HARNESS / "spend.csv"
 STATE_JSON = HARNESS / "state.json"
 STOP_FILE = REPO / "STOP"
 MODULES = json.loads((HARNESS / "modules.json").read_text())
-MISTRAL_CHAT = "https://api.mistral.ai/v1/chat/completions"
 RATE_LIMIT_RE = re.compile(r"\b429\b|rate.?limit|too many requests|capacity exceeded", re.I)
 GIT_ENV = {"GIT_AUTHOR_NAME": "dictum-swarm", "GIT_AUTHOR_EMAIL": "swarm@dictum.invalid",
            "GIT_COMMITTER_NAME": "dictum-swarm", "GIT_COMMITTER_EMAIL": "swarm@dictum.invalid"}
@@ -338,48 +335,23 @@ def run_vibe(a, ctl: Control, ledger: Ledger, wt: Path, prompt: str, out: Path,
             ctl.rate_limited()
             continue
         ctl.ok()
+        exp["_stdout"] = logtail
         return exp
     return {}
 
 
 # --------------------------------------------------------------------------- reviewers (direct API)
 
-def chat(a, ctl: Control, ledger: Ledger, messages: list, phase: str, module: str, role: str) -> str:
-    key = f"{phase}/{module}/{role}"
-    for _ in range(6):
-        ledger.acquire(key, ctl)
-        body = json.dumps({"model": a.review_model, "messages": messages, "temperature": 0.2,
-                           "max_tokens": 16000}).encode()
-        req = urllib.request.Request(MISTRAL_CHAT, data=body, headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {os.environ.get('MISTRAL_API_KEY', 'proxy-injected')}"})
-        t0 = time.time()
-        try:
-            with urllib.request.urlopen(req, timeout=600) as r:
-                d = json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            ledger.release(key)
-            if e.code == 429 or e.code >= 500:
-                ctl.rate_limited()
-                continue
-            raise
-        except (urllib.error.URLError, TimeoutError):
-            ledger.release(key)
-            ctl.rate_limited()
-            continue
-        u = d.get("usage", {})
-        inp, outp = u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
-        cached = (u.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0
-        ledger.settle(key, {"ts": now(), "phase": phase, "module": module, "role": role, "agent": "-",
-                            "input_tokens": inp, "cached_tokens": cached, "output_tokens": outp,
-                            "eur": ledger.eur(inp, cached, outp), "outcome": "finished",
-                            "seconds": round(time.time() - t0)})
-        ctl.ok()
-        content = d["choices"][0]["message"]["content"]
-        if isinstance(content, list):  # reasoning models may return typed chunks
-            content = "".join(c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text")
-        return content
-    raise RuntimeError("reviewer call kept failing")
+def chat(a, ctl: Control, ledger: Ledger, prompt: str, module: str, role: str) -> str:
+    """One reviewer = one headless Vibe run in an empty scratch dir (the key's credit is Vibe-only)."""
+    out = RUNS / module / role
+    ws = Path(a.worktrees) / "review" / module / role  # outside the repo: reviewers see only the prompt
+    shutil.rmtree(out, ignore_errors=True)
+    shutil.rmtree(ws, ignore_errors=True)
+    ws.mkdir(parents=True)
+    a2 = argparse.Namespace(**{**vars(a), "model": a.review_model, "max_turns": 3, "agent_time_limit": 600})
+    exp = run_vibe(a2, ctl, ledger, ws, prompt, out, "build", module, role, "-")
+    return exp.get("_stdout", "")
 
 
 def candidate_source(branch: str, base: str, prefixes: list[str]) -> tuple[str, int]:
@@ -409,8 +381,8 @@ def review(a, ctl, ledger, state, module: str, passing: list[dict]) -> str:
                   f'Reply with JSON only: {{"scores": {{"C1": {{"readability": 1-10, "simplicity": 1-10}}, ...}}}} '
                   f"covering every candidate.")
         try:
-            text = chat(a, ctl, ledger, [{"role": "user", "content": prompt}], "build", module, f"reviewer{r + 1}")
-            m = re.search(r"\{.*\}", text, re.S)
+            text = chat(a, ctl, ledger, prompt + "\nDo not use any tools; answer directly.", module, f"reviewer{r + 1}")
+            m = re.search(r'\{\s*"scores".*\}', text, re.S)
             scores = json.loads(m.group(0))["scores"] if m else {}
         except Stopped:
             raise
