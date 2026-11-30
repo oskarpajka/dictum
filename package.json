@@ -1,6 +1,6 @@
 {
   "name": "dictum",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Push-to-talk, fully local speech-to-text for any app (whisper.cpp).",
   "license": "MIT",
   "private": true,
