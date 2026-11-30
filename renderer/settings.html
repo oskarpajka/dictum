@@ -9,8 +9,7 @@
     fieldset { border: 1px solid #999; margin-bottom: 1rem; }
     label { display: block; margin: 0.5rem 0; }
     .hint { color: #555; font-size: 0.9em; }
-    button { margin-top: 0.5rem; }
-    #status { margin-left: 1rem; }
+    #status { margin-left: 1rem; color: #2a7f2a; }
   </style>
 </head>
 <body>
@@ -18,7 +17,7 @@
   <form id="settings">
     <label for="hotkey">Push-to-talk hotkey</label>
     <input id="hotkey" name="hotkey" type="text" autocomplete="off" required>
-    <p class="hint">Electron-style accelerator, e.g. Ctrl+Shift+Space</p>
+    <p class="hint">Electron-style accelerator, e.g. Ctrl+Shift+Space. Changes are saved automatically.</p>
 
     <label for="language">Language</label>
     <select id="language" name="language">
@@ -45,49 +44,8 @@
     <label for="launchAtLogin">Start Dictum when I log in</label>
     <input id="launchAtLogin" name="launchAtLogin" type="checkbox">
 
-    <button type="submit">Save</button>
     <span id="status" role="status" aria-live="polite"></span>
   </form>
-
-  <script>
-    'use strict';
-    const bridge = window.dictum || null;
-    const ids = ['hotkey', 'language', 'model', 'injectMethod', 'trimSilence', 'launchAtLogin'];
-
-    function readConfig() {
-      return {
-        hotkey: document.getElementById('hotkey').value.trim(),
-        language: document.getElementById('language').value,
-        modelId: document.getElementById('model').value,
-        injectMethod: document.getElementById('injectMethod').value,
-        trimSilence: document.getElementById('trimSilence').checked,
-        launchAtLogin: document.getElementById('launchAtLogin').checked,
-      };
-    }
-
-    function writeConfig(config) {
-      document.getElementById('hotkey').value = config.hotkey;
-      document.getElementById('language').value = config.language;
-      document.getElementById('injectMethod').value = config.injectMethod;
-      document.getElementById('trimSilence').checked = config.trimSilence;
-      document.getElementById('launchAtLogin').checked = config.launchAtLogin;
-    }
-
-    if (bridge) {
-      writeConfig(bridge.send('settings:get'));
-      for (const model of bridge.send('models:list')) {
-        const option = document.createElement('option');
-        option.value = model.id;
-        option.textContent = model.name;
-        document.getElementById('model').appendChild(option);
-      }
-      document.getElementById('model').value = readConfig().modelId;
-      document.getElementById('settings').addEventListener('submit', (event) => {
-        event.preventDefault();
-        bridge.send('settings:update', readConfig());
-        document.getElementById('status').textContent = 'Saved';
-      });
-    }
-  </script>
+  <script src="settings.js"></script>
 </body>
 </html>
