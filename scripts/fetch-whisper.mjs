@@ -166,6 +166,7 @@ async function main() {
     return;
   }
   const out = resolve(args.out);
+  mkdirSync(out, { recursive: true }); // resources/bin is gitignored, so it does not exist on a fresh checkout
   const name = args.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
   if (args.from) {
     copyBinary(args.from, join(out, name));
