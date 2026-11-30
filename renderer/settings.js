@@ -92,6 +92,44 @@ hotkey.addEventListener('keydown', (event) => {
   save({ hotkey: hotkey.value });
 });
 
+// --- System checks ----------------------------------------------------------
+
+function systemCheckAlert(check) {
+  const alert = document.createElement('div');
+  alert.className = 'alert';
+  const message = document.createElement('p');
+  message.textContent = check.message;
+  alert.appendChild(message);
+  if (check.action) {
+    const button = document.createElement('button');
+    button.textContent = check.action.label;
+    button.addEventListener('click', () => {
+      void api.openSystemSettings(check.action.url);
+    });
+    alert.appendChild(button);
+  }
+  return alert;
+}
+
+async function renderSystemChecks() {
+  const box = el('systemCheckAlerts');
+  let checks = [];
+  try {
+    checks = await api.systemChecks();
+  } catch {
+    box.replaceChildren();
+    return;
+  }
+  if (checks.length === 0) {
+    const ok = document.createElement('p');
+    ok.className = 'ok';
+    ok.textContent = 'Everything looks good';
+    box.replaceChildren(ok);
+    return;
+  }
+  box.replaceChildren(...checks.map(systemCheckAlert));
+}
+
 // --- Model download status -------------------------------------------------
 
 const modelStatus = el('modelStatus');
@@ -158,6 +196,7 @@ async function main() {
   modelSelect.value = config.modelId;
   el('settings').addEventListener('change', () => save(readForm()));
   await refreshModelStatus();
+  await renderSystemChecks();
 }
 
 void main();

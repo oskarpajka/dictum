@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('dictum', {
   updateSettings: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('settings:update', patch),
   listModels: (): Promise<unknown> => ipcRenderer.invoke('models:list'),
   modelStatus: (): Promise<unknown> => ipcRenderer.invoke('models:status'),
+  systemChecks: (): Promise<unknown> => ipcRenderer.invoke('system:checks'),
+  openSystemSettings: (url: string): Promise<void> => ipcRenderer.invoke('system:open', url),
   onModelProgress: (callback: (progress: ModelProgress) => void): void => {
     ipcRenderer.on('models:progress', (_event, progress: ModelProgress) => {
       callback(progress);

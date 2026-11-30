@@ -9,6 +9,7 @@ import type { KeyEventSource } from '../contracts/hotkey.js';
 import type { ModelPicker } from '../contracts/model-picker.js';
 import type { TrayController } from '../contracts/tray-settings.js';
 import type { SidecarFs, WhisperSidecar } from '../contracts/whisper-sidecar.js';
+import type { SystemFacts } from '../contracts/system-checks.js';
 import { createConfigStore } from '../modules/config-store/index.js';
 import { createHotkeyListener } from '../modules/hotkey/index.js';
 import { createRecorder, encodeWav } from '../modules/audio-capture/index.js';
@@ -32,6 +33,9 @@ import { errorText, warn } from './log.js';
 import { createMicSource } from './mic-source.js';
 import { createOverlay, type Overlay } from './overlay.js';
 import { iconPaths, preloadPath, rendererPage, resolveWhisperBin } from './paths.js';
+import { gatherSystemFacts } from './system-facts.js';
+import { createSystemChecksIpc } from './system-checks-ipc.js';
+import { createAttentionTray } from './tray-attention.js';
 
 export interface AppContext {
   registry: ReturnType<typeof createIpcRegistry>;
@@ -148,12 +152,28 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
     },
   });
 
+  // While any system check is an error, the tray asks for attention.
+  const attention = createAttentionTray(adapter.electron, (): void => {
+    tray?.openSettings();
+  });
+
   tray = createTrayController({
-    electron: adapter.electron,
+    electron: attention.electron,
     icons: iconPaths(),
     config,
     listModels: () => picker.list(),
     onTogglePause: () => controller.setPaused(controller.getState() !== 'paused'),
+  });
+
+  const systemChecksIpc = createSystemChecksIpc({
+    registry,
+    gatherFacts: (): Promise<SystemFacts> => gatherSystemFacts({ runner, probeMic: () => mic.probe() }),
+    onChecks: (checks) => attention.setAttention(checks.some((check) => check.severity === 'error')),
+  });
+  // Gather the facts once at boot so the tray reflects problems immediately; the
+  // checks are recomputed on every IPC call (e.g. each time the settings page loads).
+  systemChecksIpc.checks().catch((error) => {
+    warn(`system checks failed (${errorText(error)})`);
   });
 
   recorder.onLevel((rms) => overlay.setLevel(rms));
