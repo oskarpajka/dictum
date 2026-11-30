@@ -18,6 +18,7 @@ import { createModelPicker } from '../modules/model-picker/index.js';
 import { createWhisperSidecar } from '../modules/whisper-sidecar/index.js';
 import { postprocess } from '../modules/postprocess/index.js';
 import { createNativeKeyboardDriver, createTextInjector } from '../modules/text-injection/index.js';
+import { createElevationProbe, guardInject } from '../modules/elevation/index.js';
 import { createTrayController } from '../modules/tray-settings/index.js';
 import { needsFirstRun, runFirstRun } from '../modules/first-run/index.js';
 import { createAppController } from '../modules/app-controller/index.js';
@@ -70,6 +71,7 @@ async function transcribeWith(
   modelsDir: string,
   wav: Uint8Array,
   language: Language,
+  onSegment?: (text: string) => void,
 ): Promise<string> {
   const model = picker.get(config.get().modelId);
   const modelPath = join(modelsDir, model.fileName);
@@ -77,7 +79,7 @@ async function transcribeWith(
   if (!(await fs.exists(modelPath))) {
     throw new Error(`Model ${model.id} is not downloaded yet`);
   }
-  return sidecar.transcribe(wav, { modelPath, language });
+  return sidecar.transcribe(wav, { modelPath, language, onSegment });
 }
 
 export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppContext> {
@@ -114,10 +116,18 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
   const downloads = createModelDownloads({ sidecar, picker, modelsDir, fs: nodeFs, registry });
 
   const platform = process.platform as Platform;
+  const clipboard = createElectronClipboard(electronClipboard);
   const injector = createTextInjector({
     platform,
     keyboard: createNativeKeyboardDriver(platform, runner),
-    clipboard: createElectronClipboard(electronClipboard),
+    clipboard,
+  });
+  // Windows silently drops keystrokes aimed at an elevated window; the guard keeps the text
+  // on the clipboard and surfaces an actionable error instead of losing the dictation.
+  const inject = guardInject({
+    probe: createElevationProbe(platform, runner),
+    inject: (text, method) => injector.inject(text, method),
+    writeClipboard: (text) => clipboard.write(text),
   });
 
   // Real key events come from uiohook (when available); the synthetic source
@@ -140,9 +150,11 @@ export async function bootApp(opts: { whisperBin?: string } = {}): Promise<AppCo
     trimSilence,
     isSilent,
     encodeWav,
-    transcribe: (wav, language) => transcribeWith(sidecar, picker, config, nodeFs, modelsDir, wav, language),
+    // Segments stream into the pill while whisper works (shown only, never logged or stored).
+    transcribe: (wav, language) =>
+      transcribeWith(sidecar, picker, config, nodeFs, modelsDir, wav, language, (segment) => overlay.appendText(segment)),
     postprocess: (text, language) => postprocess(text, { language }),
-    inject: (text, method) => injector.inject(text, method),
+    inject,
     getConfig: () => config.get(),
     setTrayState: (state) => {
       tray?.setState(state);

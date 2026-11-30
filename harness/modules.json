@@ -232,5 +232,45 @@
   "job": "Implement the 'Wave 6 contract: system-checks' section at the end of src/contracts/wave5.md, including src/shell/system-checks.ts exporting `systemChecks`. Existing Electron tests must keep passing; they run at integration.",
   "imports": "The shell may import the real implementations from src/modules/*/index.js. Do not modify src/modules/. src/shell/system-checks.ts must not import electron.",
   "deps": "Allowed packages: electron and uiohook-napi (already installed), plus the Node standard library."
+ },
+ "elevation": {
+  "exports": {
+   "createElevationProbe": "CreateElevationProbe",
+   "guardInject": "GuardInject"
+  },
+  "job": "Replace the stub in src/modules/elevation/index.ts with a real implementation. It must export createElevationProbe, guardInject and ELEVATION_SCRIPT (a string constant). Also wire it into the shell: in src/shell/app.ts on win32, wrap the controller's inject with guardInject (probe from createElevationProbe(process.platform, runner), writeClipboard via the existing clipboard adapter) so a blocked dictation surfaces as the controller's error (the existing error logging and overlay show it). You may edit src/shell/app.ts for that wiring only.",
+  "paths": [
+   "src/modules/elevation",
+   "src/shell/app.ts"
+  ],
+  "lint": [
+   "src/modules/elevation",
+   "src/shell"
+  ],
+  "contract": [
+   "src/contracts/elevation.ts",
+   "src/contracts/common.ts",
+   "src/contracts/text-injection.ts"
+  ],
+  "imports": "The module imports only from src/contracts/. Only src/shell/app.ts may import the module.",
+  "deps": "Use only the Node standard library."
+ },
+ "postprocess-commands": {
+  "contract": [
+   "src/contracts/postprocess.ts",
+   "src/modules/postprocess/index.ts"
+  ],
+  "paths": [
+   "src/modules/postprocess"
+  ],
+  "lint": [
+   "src/modules/postprocess"
+  ],
+  "keepTests": [
+   "postprocess.test.ts"
+  ],
+  "job": "Extend the existing postprocess module (src/modules/postprocess/index.ts) with the new spoken commands defined by tests/postprocess-commands.test.ts: paragraphs, colon, semicolon, dash (en dash with spaces), quotes (English \"...\", Polish \u201e...\u201d), parentheses, in English and Polish, working with whisper's own punctuation and capitalisation around them. tests/postprocess.test.ts (existing behaviour) must keep passing.",
+  "imports": "Import types only from src/contracts/.",
+  "deps": "Use only the Node standard library."
  }
 }

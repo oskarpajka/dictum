@@ -1,4 +1,8 @@
+<p align="center"><img src="resources/logo.svg" width="72" alt=""></p>
+
 # Dictum
+
+<p align="center"><img src="docs/media/demo.gif" width="720" alt="Holding Ctrl+Shift+Space while speaking: the pill shows Listening, Transcribing, Typed, and the sentence appears in another app"></p>
 
 Push-to-talk speech-to-text for any app. Hold a hotkey, speak, release: what you said is typed into the window that has focus. Dictum is fully local — transcription runs through the [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `whisper-cli` binary on your own machine, so your voice never leaves the computer. No account, no telemetry, MIT licensed.
 
@@ -33,7 +37,13 @@ While dictating you can speak punctuation:
 | period / full stop | . | kropka | . |
 | question mark | ? | znak zapytania | ? |
 | exclamation mark | ! | wykrzyknik | ! |
-| new line | new line | nowa linia | nowa linia |
+| new line | line break | nowa linia | line break |
+| new paragraph | blank line | nowy akapit | blank line |
+| colon | : | dwukropek | : |
+| semicolon | ; | średnik | ; |
+| dash | – | myślnik | – |
+| open quote … close quote | "…" | otwórz cudzysłów … zamknij cudzysłów | „…” |
+| open bracket … close bracket | (…) | otwórz nawias … zamknij nawias | (…) |
 
 With language auto-detect, both sets work. Known whisper hallucinations on silence or music (for example "Thanks for watching.") are discarded, and transcription that turns out to be just silence is dropped.
 

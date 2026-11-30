@@ -21,7 +21,8 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx eslint .
       # Unit + integration tests run everywhere; the Electron smoke test needs Xvfb (Linux job below).
-      - run: npx vitest run --exclude tests/electron-shell.test.ts --exclude tests/ui-polish.test.ts --exclude tests/recording-overlay.test.ts --exclude tests/packaging.test.ts --exclude tests/e2e-dictation.test.ts --exclude tests/runtime-settings.test.ts --exclude tests/system-checks.test.ts
+      # Unit + integration tests; the Electron/e2e tests need Xvfb and run in the Linux job below.
+      - run: npm run test:unit
 
   electron-e2e:
     runs-on: ubuntu-latest
@@ -75,6 +76,13 @@ jobs:
       - name: Fetch whisper-cli (Windows from the official release zip, macOS via a cmake build)
         run: node scripts/fetch-whisper.mjs
       - run: curl -sL -o "$RUNNER_TEMP/ggml-base.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+      - name: Run the real elevation check script (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          node --input-type=module -e "import { ELEVATION_SCRIPT } from './dist/modules/elevation/index.js'; process.stdout.write(ELEVATION_SCRIPT)" > elevation.ps1
+          out=$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File elevation.ps1 | tr -d "\r")
+          echo "elevation check: $out"
+          [[ "$out" =~ ^(ok|unknown)$ ]]
       - name: Transcribe with the dev app
         run: |
           npx electron . --transcribe-file="$PWD/tests/fixtures/jfk.wav" --model-path="$RUNNER_TEMP/ggml-base.bin" --language=en > out.txt

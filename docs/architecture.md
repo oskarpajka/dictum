@@ -64,6 +64,8 @@ Wave 4 added the final pieces, each in its own corner of the tree:
 | packaging | `scripts`, `electron-builder.yml`, `build` | `scripts/fetch-whisper.mjs` sidecar fetch script, electron-builder config, app icon |
 | docs | `README.md`, `CONTRIBUTING.md`, `docs` | this documentation |
 | system-checks | `src/shell`, `renderer/settings.*`, `renderer/first-run.*` | detects setups that would silently break dictation (Wayland, missing xdotool, macOS Accessibility, denied microphone) and shows how to fix them |
+| elevation | `src/modules/elevation` | Windows: detects an elevated (admin) target window before injecting, keeps the text on the clipboard and explains |
+| postprocess-commands | `src/modules/postprocess` | extended spoken commands (paragraphs, colon, semicolon, dash, quotes, parentheses) in English and Polish |
 | runtime-settings | `src/shell`, `renderer/settings.*`, `renderer/style.css` | background model download with progress in settings (`DICTUM_MODEL_MIRROR` override); launch at login (login items on Windows/macOS, XDG autostart on Linux) |
 
 Module boundaries, review winners and per-module status are tracked in [../harness/modules.json](../harness/modules.json); see [../harness/README.md](../harness/README.md) for how the build swarm used them.

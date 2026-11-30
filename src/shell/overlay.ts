@@ -1,8 +1,10 @@
 import { BrowserWindow, screen } from 'electron';
 import type { AppState } from '../contracts/tray-settings.js';
 
-const WIDTH = 220;
-const HEIGHT = 56;
+const WIDTH = 360;
+const HEIGHT = 84;
+/** How long the pill lingers to show 'Typed' (after transcribing) or the error shake before hiding. */
+const EXIT_MS = { done: 900, error: 1400 } as const;
 const OVERLAY_STATES: ReadonlySet<AppState> = new Set(['recording', 'transcribing']);
 const MAX_LEVELS = 4096;
 
@@ -13,8 +15,13 @@ export interface OverlayWindowInfo {
 }
 
 export interface Overlay {
-  /** Shows the pill for 'recording'/'transcribing', hides it otherwise. */
+  /**
+   * Shows the pill for 'recording'/'transcribing'. Leaving them, the pill first plays a short exit
+   * ('done' after a transcription, 'error' on failure) and then hides.
+   */
   setState(state: AppState): void;
+  /** A transcript segment as whisper produces it, shown live in the pill while transcribing. */
+  appendText(segment: string): void;
   /** Live input level (RMS 0..1) for the meter; only kept while shown. */
   setLevel(rms: number): void;
   /** True once the overlay has been shown for a 'recording' state. */
@@ -44,6 +51,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   let pageReady = false;
   let shownRecording = false;
   let currentState: AppState = 'idle';
+  let hideTimer: ReturnType<typeof setTimeout> | null = null;
   const receivedLevels: number[] = [];
 
   function send(channel: string, value: number | string): void {
@@ -81,9 +89,24 @@ export function createOverlay(opts: OverlayOptions): Overlay {
 
   return {
     setState(state: AppState): void {
+      const previous = currentState;
       currentState = state;
+      if (hideTimer !== null) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
       if (!OVERLAY_STATES.has(state)) {
-        if (win !== null && !win.isDestroyed() && win.isVisible()) win.hide();
+        if (win === null || win.isDestroyed() || !win.isVisible()) return;
+        const exit = state === 'error' ? 'error' : previous === 'transcribing' && state === 'idle' ? 'done' : null;
+        if (exit === null) {
+          win.hide();
+          return;
+        }
+        send('overlay:state', exit);
+        hideTimer = setTimeout(() => {
+          hideTimer = null;
+          if (win !== null && !win.isDestroyed()) win.hide();
+        }, EXIT_MS[exit]);
         return;
       }
       if (state === 'recording') shownRecording = true;
@@ -91,6 +114,10 @@ export function createOverlay(opts: OverlayOptions): Overlay {
       send('overlay:state', state);
       const window = win;
       if (window !== null && !window.isVisible()) window.showInactive();
+    },
+
+    appendText(segment: string): void {
+      if (currentState === 'transcribing') send('overlay:text', segment);
     },
 
     setLevel(rms: number): void {

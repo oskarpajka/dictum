@@ -1,289 +1,251 @@
-/* Shared stylesheet for the Dictum settings and first-run pages.
-   System font, light theme by default, dark when the OS asks for it.
-   No external resources: everything is local CSS. */
+/* Dictum design system, shared by the settings and first-run pages.
+   White canvas on a fine grey grid, black type, one orange-red accent, small radii.
+   Technical labels in monospace. No external resources: everything is local CSS. */
 
 :root {
   color-scheme: light dark;
-  --bg: #f6f7f9;
+  --canvas: #ffffff;
+  --grid: #eeeeee;
   --surface: #ffffff;
-  --border: #d4d8dd;
-  --text: #1b1f24;
-  --muted: #55606c;
-  --accent: #1d4ed8;
+  --line: #dcdcdc;
+  --line-strong: #0a0a0a;
+  --text: #0a0a0a;
+  --muted: #6b6b6b;
+  --accent: #ff4a1c;
+  --accent-hover: #e63c10;
   --on-accent: #ffffff;
-  --danger: #b3261e;
-  --focus: #1d4ed8;
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --radius: 8px;
+  --accent-soft: #fff1ec;
+  --danger: #c8200e;
+  --ok: #0a7a3a;
+  --radius: 4px;
+  --cell: 24px;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #171a1f;
-    --surface: #22262d;
-    --border: #3b424c;
-    --text: #e8ebef;
-    --muted: #a8b2bd;
-    --accent: #4f83e6;
-    --on-accent: #ffffff;
-    --danger: #f2b8b5;
-    --focus: #7aa7f0;
+    --canvas: #0a0a0a;
+    --grid: #1a1a1a;
+    --surface: #0f0f0f;
+    --line: #2b2b2b;
+    --line-strong: #f5f5f5;
+    --text: #f5f5f5;
+    --muted: #9a9a9a;
+    --accent-soft: #2a130c;
+    --danger: #ff8a75;
+    --ok: #5fd08f;
   }
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
-  padding: var(--space-5);
-  background: var(--bg);
+  min-height: 100vh;
+  font: 14px/1.5 var(--sans);
   color: var(--text);
-  font: 0.95rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background-color: var(--canvas);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  background-position: -1px -1px;
+  padding: calc(var(--cell) * 1) calc(var(--cell) * 1.5) calc(var(--cell) * 2);
 }
 
-h1 {
-  margin: 0 0 var(--space-4);
-  font-size: 1.35rem;
-  font-weight: 650;
-}
-
-h2 {
-  margin: 0 0 var(--space-2);
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-p {
-  margin: 0 0 var(--space-3);
-}
-
-.hint {
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: var(--space-1) 0 var(--space-3);
-}
-
-/* Visible focus rings on everything interactive. */
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-label {
-  display: block;
-  margin-bottom: var(--space-2);
-  font-weight: 550;
-}
-
-label.check {
+/* Header: logo, wordmark, a quiet "local" tag. */
+.brand {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-weight: 400;
+  gap: 10px;
+  height: calc(var(--cell) * 2);
+  margin-bottom: var(--cell);
 }
-
-input[type="text"],
-select {
-  width: 100%;
-  padding: 0.4rem 0.55rem;
-  font: inherit;
-  color: var(--text);
+.brand img { width: 28px; height: 28px; }
+.brand .wordmark { font-size: 22px; font-weight: 800; letter-spacing: -0.05em; }
+.brand .tag {
+  margin-left: auto;
+  font: 11px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  border: 1px solid var(--line);
   background: var(--surface);
-  border: 1px solid var(--border);
+  padding: 5px 8px;
   border-radius: var(--radius);
 }
+.brand .tag::before { content: '● '; color: var(--accent); }
 
-input[type="text"]:disabled,
-input[readonly] {
-  cursor: default;
+h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.15; margin: 0 0 12px; }
+
+/* Section labels look like annotations on a technical drawing: "01 / DICTATION". */
+h2 {
+  font: 600 11px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin: 0 0 14px;
+  counter-increment: section;
 }
+form { counter-reset: section; }
+form h2::before { content: counter(section, decimal-leading-zero) ' / '; color: var(--accent); }
 
-#hotkey.recording {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--focus);
-}
+p { margin: 0 0 10px; }
+.hint { color: var(--muted); font-size: 12.5px; margin: 6px 0 14px; }
 
-input[type="checkbox"],
-input[type="radio"] {
-  accent-color: var(--accent);
-  width: 1rem;
-  height: 1rem;
-}
-
-button {
-  padding: 0.45rem 1.1rem;
-  font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: var(--accent);
-}
-
-button.primary {
-  color: var(--on-accent);
-  background: var(--accent);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-.actions {
-  display: flex;
-  gap: var(--space-2);
-  justify-content: flex-end;
-  margin-top: var(--space-4);
-}
-
-/* Settings: one card per section. */
 section {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: var(--space-4);
-  margin-bottom: var(--space-4);
-  max-width: 34rem;
+  padding: 18px 20px 8px;
+  margin-bottom: var(--cell);
+  max-width: 560px;
 }
 
-.status {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+label.check { display: flex; align-items: center; gap: 10px; font-weight: 500; margin: 6px 0 12px; cursor: pointer; }
 
-/* Settings: model download status and progress bar. */
-.model-status {
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: var(--space-1) 0;
-}
-
-#modelProgress {
+input[type='text'], select {
   width: 100%;
-  height: 0.6rem;
-  accent-color: var(--accent);
-  margin-bottom: var(--space-2);
-}
-
-.error {
-  color: var(--danger);
-  white-space: pre-wrap;
-  margin: 0;
-}
-
-/* Settings / first-run: system check alerts. */
-.alert {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  margin-bottom: var(--space-2);
-  border: 1px solid var(--danger);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
+  padding: 9px 11px;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+input[type='text']:hover, select:hover { border-color: var(--muted); }
+:focus-visible, input[type='text']:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-.alert p {
-  flex: 1;
-  margin: 0;
-}
+input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 
-.alert button {
-  flex-shrink: 0;
+/* The hotkey field reads like a keycap. */
+#hotkey { font: 600 15px/1.2 var(--mono); letter-spacing: 0.02em; cursor: pointer; caret-color: transparent; }
+#hotkey.recording {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  animation: blink-border 1s steps(2) infinite;
 }
+@keyframes blink-border { 50% { border-color: var(--line); } }
 
-.ok {
-  color: var(--muted);
-  margin: 0;
+button {
+  font: 600 13px/1 var(--sans);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: transform 0.06s, background 0.12s;
 }
+button:hover { background: var(--grid); }
+button:active { transform: translateY(1px); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 
-/* First-run: step indicator. */
+.actions { display: flex; justify-content: flex-end; gap: 10px; margin: 20px 0 12px; }
+
+.status { font: 12px/1.4 var(--mono); color: var(--ok); min-height: 1.4em; }
+.error { color: var(--danger); font-size: 13px; }
+.error:empty, .status:empty { display: none; }
+.ok { color: var(--ok); font-weight: 600; }
+
+.model-status { font: 12px/1.4 var(--mono); color: var(--muted); margin: 6px 0 4px; }
+#modelProgress { width: 100%; height: 6px; accent-color: var(--accent); }
+
+/* System-check alerts: a hard left rule in the accent colour. */
+.alert {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.alert p { margin: 0 0 6px; }
+.alert p:last-child { margin: 0; }
+.alert button { margin-top: 4px; padding: 7px 12px; }
+
+/* First-run step indicator: numbered cells on the grid. */
 .steps {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  margin: 0 0 var(--space-5);
-  padding: 0;
-  max-width: 34rem;
   list-style: none;
   counter-reset: step;
-  font-size: 0.85rem;
+  display: flex;
+  gap: 0;
+  padding: 0;
+  margin: 0 0 calc(var(--cell) * 1.5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
 }
-
 .steps li {
   counter-increment: step;
-  padding: 0.1rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  flex: 1;
+  font: 600 11px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--muted);
+  padding: 10px 8px;
+  text-align: center;
+  border-right: 1px solid var(--line);
 }
+.steps li:last-child { border-right: 0; }
+.steps li::before { content: counter(step, decimal-leading-zero) ' '; }
+.steps li.done { color: var(--text); }
+.steps li.done::before { content: '✓ '; color: var(--ok); }
+.steps li[aria-current='step'] { background: var(--line-strong); color: var(--canvas); }
+.steps li[aria-current='step']::before { color: var(--accent); }
 
-.steps li::before {
-  content: counter(step) ". ";
-}
+#wizard { max-width: 560px; }
+#wizard > p { color: var(--muted); }
 
-.steps li.done {
-  color: var(--text);
-}
-
-.steps li[aria-current="step"] {
-  color: var(--on-accent);
-  background: var(--accent);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-/* First-run: model choices. */
+/* Model choices: rows that light up in the accent when chosen. */
 .model-option {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: 0.45rem var(--space-3);
-  border: 1px solid var(--border);
+  gap: 12px;
+  font-weight: 500;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  margin-bottom: var(--space-2);
-  font-weight: 400;
+  padding: 10px 12px;
+  margin: 0 0 8px;
+  cursor: pointer;
 }
-
-.model-name {
-  font-weight: 600;
-}
-
-.model-size {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
+.model-option:hover { border-color: var(--muted); }
+.model-option:has(input:checked) { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.model-name { font: 600 13px/1 var(--mono); }
+.model-size { color: var(--muted); font: 12px/1 var(--mono); }
 .badge {
   margin-left: auto;
-  padding: 0.05rem 0.55rem;
-  border-radius: 999px;
-  background: var(--accent);
+  font: 600 10px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--on-accent);
-  font-size: 0.75rem;
-  font-weight: 600;
+  background: var(--accent);
+  border-radius: 2px;
+  padding: 4px 6px;
 }
 
-/* First-run: download progress. */
-.progress {
-  height: 0.6rem;
-  background: var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
+/* Download progress: a striped bar that moves while it fills. */
+.progress { height: 10px; border: 1px solid var(--line-strong); border-radius: 2px; overflow: hidden; background: var(--surface); }
 .progress-fill {
   height: 100%;
   width: 0;
-  background: var(--accent);
-  border-radius: inherit;
-  transition: width 0.2s ease;
+  background: repeating-linear-gradient(135deg, var(--accent) 0 8px, var(--accent-hover) 8px 16px);
+  background-size: 22.6px 22.6px;
+  animation: stripes 0.6s linear infinite;
+  transition: width 0.2s;
+}
+@keyframes stripes { to { background-position: 22.6px 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test",
     "build": "tsc -p tsconfig.build.json",
-    "start": "npm run build && electron ."
+    "start": "npm run build && electron .",
+    "test:unit": "vitest run --exclude tests/electron-shell.test.ts --exclude tests/ui-polish.test.ts --exclude tests/recording-overlay.test.ts --exclude tests/packaging.test.ts --exclude tests/runtime-settings.test.ts --exclude tests/system-checks.test.ts --exclude tests/e2e-dictation.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
